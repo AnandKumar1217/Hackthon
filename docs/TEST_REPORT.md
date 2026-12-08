@@ -1,56 +1,57 @@
-# FLOODGUARD — Phase 0 & Phase 1 Test & Verification Report
+# FLOODGUARD — Phase 2 Full-Stack Test & Verification Report
 
 **Date:** 2026-12-08  
-**Environment:** Windows (Node `v24.20.0`, npm `11.19.0`, Google Chrome Headless WebGL SwiftShader)
+**Environment:** Windows (Node `v24.20.0`, npm `11.19.0`, Python `3.12.10`, PostgreSQL `16.2`, Chrome Headless WebGL)
 
 ---
 
-## 1. Automated Unit & Integration Tests (`@floodguard/shared`)
+## 1. Backend Automated Test Suite (Pytest + PostgreSQL 16)
 
-- **Command:** `npm.cmd --workspace=@floodguard/shared test`
-- **Framework:** Vitest `v3.2.7`
-- **Result:** **1 file passed, 4/4 tests passed**
-  1. Seed data integrity: verifies Bengaluru wards, incidents, linked citizen reports, `isDemoData: true`, and `isAdvisoryOnly: true`.
-  2. End-to-end citizen-to-authority workflow: verifies `submitCitizenReport` -> `verifyIncident` -> `assignTeam` -> `updateIncidentStatus` -> `addResponseNote` -> citizen timeline & status reflection.
-  3. Duplicate merge & split: verifies `mergeIncidents` moves linked reports/evidence and closes secondary incident, and `splitIncident` creates an independent incident.
-  4. Validation guards: verifies `rejectIncident` and `closeOrReopenIncident` enforce non-empty reasons.
+- **Command:** `services\backend\.venv\Scripts\python.exe -m pytest -v`
+- **Database:** Ephemeral PostgreSQL 16.2 (`pgserver`) migrated from scratch via `alembic upgrade head` and seeded with Bengaluru demonstration records.
+- **Result:** **7 passed, 0 failed** (7.89s)
+  1. `test_health_and_openapi_docs`: Verifies `GET /health` (`status: ok`, `database.connected: true`), `/docs`, `/redoc`, and `/api/v1/analytics/events`.
+  2. `test_auth_registration_login_refresh_rotation_and_rbac`: Verifies registration, Argon2 login, invalid credentials `401`, refresh token rotation, refresh token reuse revocation, `401` unauthenticated guard, `403` citizen RBAC block on `/audit`, and `200` for `ADMIN`.
+  3. `test_citizen_report_validation_idempotency_and_privacy`: Verifies coordinate range rejection (`422`), duplicate submission idempotency key deduplication, and `403` isolation preventing one citizen from reading another citizen's private report.
+  4. `test_full_incident_lifecycle_merge_split_complaint_and_websocket`: Verifies authenticated WebSocket subscription + live `incident.created` push, verification, merge preserving linked reports, split creating independent incident, mandatory rejection reason (`400` on blank), team assignment, public response note reflection in citizen view, close/reopen with mandatory reasons, and honest Complaint Gateway `NOT_CONNECTED` (`503` without external reference ID).
+  5. `test_priority_engine_deterministic_and_overrides`: Verifies deterministic FPI scoring (`0.30/0.25/0.20/0.15/0.10`), low-confidence non-suppression & emergency life-safety override (`P1-Immediate`), and out-of-range score `ValueError`.
+  6. `test_database_migrations_constraints_and_rollback`: Verifies all 21 relational tables exist, PostgreSQL `CHECK` constraint `ck_report_lat_range` rejects invalid coordinates, and transaction rollback leaves DB clean.
+  7. `test_spatial_nearby_query_returns_bengaluru_incidents`: Verifies `/api/v1/incidents/nearby` spatial radius filtering around Bellandur (`12.9278, 77.6786`).
 
 ---
 
-## 2. TypeScript & Production Build Checks
+## 2. Frontend & Shared Automated Checks
 
-| Workspace | Command | Result |
+| Package / App | Command | Result |
 |---|---|---|
-| `@floodguard/authority-dashboard` | `npm.cmd --workspace=@floodguard/authority-dashboard run build` | **PASSED** (`tsc --noEmit` + `vite build`, 2,210 modules) |
+| `@floodguard/shared` | `npm.cmd --workspace=@floodguard/shared test` | **PASSED** (4/4 Vitest unit tests) |
+| `@floodguard/authority-dashboard` | `npm.cmd --workspace=@floodguard/authority-dashboard run build` | **PASSED** (`tsc --noEmit` + `vite build`, 2,214 modules) |
 | `@floodguard/citizen-app` | `npm.cmd --workspace=@floodguard/citizen-app run typecheck` | **PASSED** (`tsc --noEmit`, 0 errors) |
 
 ---
 
-## 3. Live End-to-End Browser Verification
+## 3. Live Full-Stack Browser E2E Verification
 
-Executed via headless Google Chrome against live dev servers (`http://localhost:8082` Citizen App and `http://localhost:5173` Authority Command Dashboard):
+Executed in headless Google Chrome against all three running services simultaneously (`http://localhost:8000` FastAPI + PostgreSQL 16, `http://localhost:5173` Authority Dashboard, `http://localhost:8082` Citizen Mobile App):
 
-- **Console & Runtime Errors:**
-  - Citizen Mobile App (`http://localhost:8082`): **0 console errors / 0 page errors**
-  - Authority Command Dashboard (`http://localhost:5173`): **0 console errors / 0 page errors**
-- **Verified User Flows:**
-  1. Citizen App Splash -> Onboarding (language & location explanation, skip) -> Auth -> Home Dashboard.
-  2. Citizen Flood Map filtering (`CRITICAL`, category chips) and bottom sheet inspection.
-  3. Citizen Report Flooding submission (simulated camera capture, headline, description, ward/pin, consent) -> Report Confirmation (`FG-REP-2026-XXXX`) -> Report Details with `AI ADVISORY RECOMMENDATION` notice.
-  4. Cross-app synchronization: Newly submitted report automatically appeared in Authority Command Dashboard KPIs, Live Map, and Priority Queue.
-  5. Authority 3D Digital Twin rendered with Three.js terrain, urban blocks, rain particle system, adjustable scenario water plane (`T+3h Peak Runoff`), clickable beacons, and mandatory non-validated simulation notice.
-  6. Operator Incident Review: Verified incident, assigned `South Zone Rapid Desilting Crew`, added public response note (`Pump crew en route to 100ft Road Indiranagar.`).
-  7. Verified all 18 Authority Dashboard screens load cleanly without errors.
-  8. Responsive viewport check (`768x1024`): confirmed zero horizontal overflow (`scrollWidth <= clientWidth + 4`).
-  9. Returned to Citizen App -> `My Reports` -> `Report Details`: confirmed `Authority Acknowledgement Confirmed (Demo)`, assigned team, and authority response note appeared in the citizen's live timeline.
+- **Health Check (`GET /health`):** `status: ok`, `database.connected: true`
+- **Console / Page Errors:**
+  - Citizen Mobile App (`:8082`): **0 errors**
+  - Authority Command Dashboard (`:5173`): **0 errors**
+- **Verified End-to-End Steps:**
+  1. Authority JWT Login (`ananya.deshmukh@floodguard.demo`) & PostgreSQL state hydration.
+  2. Citizen JWT Login (`aarav.sharma@citizen.demo`) & Home Dashboard load.
+  3. Citizen flood report submission (`Phase2 Live DB Report Indiranagar`) persisted to PostgreSQL (`201 Created`).
+  4. Authority Dashboard automatically received the new incident via authenticated WebSocket push (`incident.created`) without manual reload.
+  5. Operator verified incident, assigned `South Zone Rapid Desilting Crew`, and saved public response note (`Persisted in Postgres: South Zone pump team dispatched.`).
+  6. 3D Digital Twin rendered cleanly with the newly persisted incident marker and zero WebGL errors.
+  7. Citizen App `Report Details` timeline updated via WebSocket + PostgreSQL with `Authority Acknowledgement Confirmed (Demo)` and the operator's response note.
 
 ---
 
-## 4. Known Limitations & Phase 2+ Deferred Scope
+## 4. Known Limitations
 
-1. **No Phase 2 Backend / Persistent Database:** State persists locally in `localStorage` and synchronizes across local dev tabs via `BroadcastChannel` and the Vite dev middleware (`/__demo_sync`). Clearing storage or stopping the dev server resets volatile dev-bridge memory.
-2. **Simulated Data & Mock AI:** All Bengaluru wards, incidents, flood depths, exposure estimates, and AI visual assessments are synthetic demonstration data. No ML model training or inference server is connected.
-3. **No Live Government / Sensor Integrations:** IMD Doppler radar, KSNDMC gauges, BBMP Sahaya API, CCTV feeds, and IoT water-level sensors are explicitly marked **Not Connected (Phase 1)** in Data-Source Monitoring.
-4. **3D Digital Twin Is Illustrative:** The Three.js scene uses procedural terrain elevation and scenario water levels for situational visualization, not a calibrated hydrodynamic flood model.
-5. **Native Device Binaries Not Built Here:** `apps/citizen-app` was verified via Expo Web (`expo start --web`) and TypeScript (`tsc --noEmit`); Android/iOS native `.apk`/`.ipa` builds via EAS were not run in this phase.
-6. **Windows Application Control Note:** Because local Windows Application Control blocks unsigned native `.node` binaries inside `node_modules` (e.g., `@rollup/rollup-win32-x64-msvc`), the root `package.json` configures Rollup via `@rollup/wasm-node` (`4.70.1`).
+1. **Local PostGIS Extension:** Docker (`docker-compose.yml`) provides full `postgis/postgis:16-3.4` (`ST_DWithin` + `GIST` indexes), whereas Docker and system `psql` are not installed on this Windows host. Local testing ran against genuine PostgreSQL 16.2 via `pgserver`, where the spatial query layer uses the verified PostgreSQL Haversine fallback.
+2. **In-Memory Rate Limiter & Single-Worker WebSockets:** `REDIS_URL` configuration is ready, while Phase 2 single-process dev runs use in-memory sliding-window rate limiting and in-process WebSocket fan-out.
+3. **External Integrations & ML Deferred to Phase 3:** BBMP Sahaaya API, KSNDMC rain gauges, IMD Doppler radar, CCTV feeds, and IoT sensors remain explicitly disconnected (`NOT_CONNECTED` / `DISCONNECTED_NOT_INTEGRATED`). AI assessments remain heuristic advisory placeholders.
+4. **Windows App Control Workarounds:** Root `package.json` aliases `rollup` to `@rollup/wasm-node`, and backend `requirements.txt` uses pure-Python `pg8000` + source-built pure-Python `SQLAlchemy 2.0.59` because local Windows Application Control blocks unsigned `.node`/`.pyd`/`.dll` binaries inside `node_modules`/`.venv`.

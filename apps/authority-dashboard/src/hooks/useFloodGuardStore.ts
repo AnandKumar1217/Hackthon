@@ -1,23 +1,23 @@
 import { useEffect, useState } from 'react';
-import { floodGuardService, type FloodGuardStoreSnapshot } from '@floodguard/shared';
+import type { FloodGuardStoreSnapshot } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 
 export function useFloodGuardStore(): FloodGuardStoreSnapshot {
   const [snapshot, setSnapshot] = useState<FloodGuardStoreSnapshot>(() =>
-    floodGuardService.getSnapshot()
+    authorityClient.getSnapshot()
   );
 
   useEffect(() => {
-    const unsubscribe = floodGuardService.subscribe((next) => {
+    const unsubscribe = authorityClient.subscribe((next) => {
       setSnapshot(next);
     });
-    // Poll dev sync bridge gently so Citizen App reports appear automatically
-    void floodGuardService.syncFromRemoteBridge();
-    const timer = window.setInterval(() => {
-      void floodGuardService.syncFromRemoteBridge();
-    }, 2500);
+    if (authorityClient.isAuthenticated()) {
+      void authorityClient.refresh();
+      authorityClient.connectRealtime();
+    }
     return () => {
       unsubscribe();
-      window.clearInterval(timer);
+      authorityClient.disconnectRealtime();
     };
   }, []);
 

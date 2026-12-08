@@ -25,7 +25,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { floodGuardService, type AuthorityUser } from '@floodguard/shared';
+import type { AuthorityUser } from '@floodguard/shared';
+import { authorityClient } from './services/client';
 import { useFloodGuardStore } from './hooks/useFloodGuardStore';
 import { AuthLoginScreen } from './components/AuthLoginScreen';
 import { BrandLogo } from './components/Badges';
@@ -129,7 +130,20 @@ const NAV_GROUPS: NavGroup[] = [
 
 export function App() {
   const store = useFloodGuardStore();
-  const [operator, setOperator] = useState<AuthorityUser | null>(null);
+  const [operator, setOperator] = useState<AuthorityUser | null>(() => {
+    const auth = authorityClient.getAuthenticatedUser();
+    if (!auth || auth.role === 'CITIZEN') return null;
+    return {
+      id: auth.id,
+      name: auth.fullName,
+      email: auth.email,
+      role: auth.role === 'ADMIN' ? 'Command Officer' : 'Ward Engineer',
+      department: 'Bengaluru Flood Command Cell',
+      assignedZones: ['All Zones'],
+      active: true,
+      lastActive: 'Active now',
+    };
+  });
   const [activeView, setActiveView] = useState<ViewId>('overview');
   const [selectedIncidentId, setSelectedIncidentId] = useState<string>('INC-BLR-2026-0101');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -286,7 +300,10 @@ export function App() {
             type="button"
             className="fg-btn fg-btn-secondary"
             style={{ width: '100%', padding: '7px 10px', fontSize: 12 }}
-            onClick={() => setOperator(null)}
+            onClick={() => {
+              void authorityClient.logout();
+              setOperator(null);
+            }}
           >
             <LogOut size={14} />
             {!sidebarCollapsed && <span>Sign Out</span>}
@@ -340,11 +357,11 @@ export function App() {
               className="fg-btn fg-btn-secondary"
               style={{ padding: '6px 11px', fontSize: 12 }}
               onClick={() => {
-                void floodGuardService.syncFromRemoteBridge();
-                pushToast('Synced with centralized demonstration store');
+                void authorityClient.refresh();
+                pushToast('Synced with FLOODGUARD backend database');
               }}
             >
-              Sync Demo
+              Sync Live
             </button>
           </div>
         </header>

@@ -16,10 +16,10 @@ import {
 } from 'lucide-react';
 import {
   CATEGORY_META,
-  floodGuardService,
   type Department,
   type FloodGuardStoreSnapshot,
 } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 import type { IncidentStatus } from '@floodguard/design-system';
 import { SeverityBadge, StatusBadge, formatRelativeTime } from './Badges';
 
@@ -106,9 +106,13 @@ export function IncidentDetailView({
     setModal(m);
   };
 
-  const handleStatusChange = (next: IncidentStatus) => {
-    floodGuardService.updateIncidentStatus(incident.id, next, operatorName);
-    onToast(`Status updated to ${next.replace('_', ' ').toUpperCase()}`);
+  const handleStatusChange = async (next: IncidentStatus) => {
+    try {
+      await authorityClient.updateIncidentStatus(incident.id, next, operatorName);
+      onToast(`Status updated to ${next.replace('_', ' ').toUpperCase()}`);
+    } catch (err: any) {
+      onToast(err?.message || 'Status update failed');
+    }
   };
 
   return (
@@ -156,13 +160,17 @@ export function IncidentDetailView({
             type="button"
             className="fg-btn fg-btn-success"
             disabled={incident.status === 'verified' || incident.status === 'closed'}
-            onClick={() => {
-              floodGuardService.verifyIncident(
-                incident.id,
-                operatorName,
-                'Verified during incident evidence review.'
-              );
-              onToast(`Incident ${incident.id} verified`);
+            onClick={async () => {
+              try {
+                await authorityClient.verifyIncident(
+                  incident.id,
+                  operatorName,
+                  'Verified during incident evidence review.'
+                );
+                onToast(`Incident ${incident.id} verified`);
+              } catch (err: any) {
+                onToast(err?.message || 'Verification failed');
+              }
             }}
           >
             <CheckCircle2 size={14} /> Verify
@@ -603,14 +611,18 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-danger"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!reasonInput.trim()) {
                         setFormError('Rejection reason is required.');
                         return;
                       }
-                      floodGuardService.rejectIncident(incident.id, operatorName, reasonInput);
-                      setModal(null);
-                      onToast(`Rejected ${incident.id}`);
+                      try {
+                        await authorityClient.rejectIncident(incident.id, operatorName, reasonInput);
+                        setModal(null);
+                        onToast(`Rejected ${incident.id}`);
+                      } catch (err: any) {
+                        setFormError(err?.message || 'Rejection failed.');
+                      }
                     }}
                   >
                     Confirm Rejection
@@ -653,10 +665,14 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-primary"
-                    onClick={() => {
-                      floodGuardService.assignTeam(incident.id, selectedTeamId, operatorName, noteInput);
-                      setModal(null);
-                      onToast(`Dispatched team to ${incident.id}`);
+                    onClick={async () => {
+                      try {
+                        await authorityClient.assignTeam(incident.id, selectedTeamId, operatorName, noteInput);
+                        setModal(null);
+                        onToast(`Dispatched team to ${incident.id}`);
+                      } catch (err: any) {
+                        onToast(err?.message || 'Team dispatch failed');
+                      }
                     }}
                   >
                     Dispatch Unit
@@ -691,14 +707,18 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-primary"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!noteInput.trim()) {
                         setFormError('Response note cannot be empty.');
                         return;
                       }
-                      floodGuardService.addResponseNote(incident.id, operatorName, noteInput, notePublic);
-                      setModal(null);
-                      onToast(`Added response note to ${incident.id}`);
+                      try {
+                        await authorityClient.addResponseNote(incident.id, operatorName, noteInput, notePublic);
+                        setModal(null);
+                        onToast(`Added response note to ${incident.id}`);
+                      } catch (err: any) {
+                        setFormError(err?.message || 'Failed to save response note.');
+                      }
                     }}
                   >
                     Save Note
@@ -732,11 +752,15 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-primary"
-                    onClick={() => {
+                    onClick={async () => {
                       if (mergeTargetId) {
-                        floodGuardService.mergeIncidents(incident.id, mergeTargetId, operatorName);
-                        setModal(null);
-                        onToast(`Merged ${mergeTargetId} into ${incident.id}`);
+                        try {
+                          await authorityClient.mergeIncidents(incident.id, mergeTargetId, operatorName);
+                          setModal(null);
+                          onToast(`Merged ${mergeTargetId} into ${incident.id}`);
+                        } catch (err: any) {
+                          onToast(err?.message || 'Merge failed');
+                        }
                       }
                     }}
                   >
@@ -770,16 +794,20 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-primary"
-                    onClick={() => {
-                      const created = floodGuardService.splitIncident(
-                        incident.id,
-                        splitReportId,
-                        operatorName
-                      );
-                      setModal(null);
-                      if (created) {
-                        onToast(`Split into new incident ${created.id}`);
-                        onSelectIncident(created.id);
+                    onClick={async () => {
+                      try {
+                        const createdId = await authorityClient.splitIncident(
+                          incident.id,
+                          splitReportId,
+                          operatorName
+                        );
+                        setModal(null);
+                        if (createdId) {
+                          onToast(`Split into new incident ${createdId}`);
+                          onSelectIncident(createdId);
+                        }
+                      } catch (err: any) {
+                        onToast(err?.message || 'Split failed');
                       }
                     }}
                   >
@@ -824,17 +852,21 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-primary"
-                    onClick={() => {
-                      const created = floodGuardService.prepareComplaint({
-                        incidentId: incident.id,
-                        departmentCode: complaintDept,
-                        gatewayName: 'BBMP Sahaya 2.0 (Demo)',
-                        title: complaintTitle,
-                        summary: complaintSummary,
-                        actorName: operatorName,
-                      });
-                      setModal(null);
-                      onToast(`Prepared complaint packet ${created.referenceCode}`);
+                    onClick={async () => {
+                      try {
+                        await authorityClient.prepareComplaint({
+                          incidentId: incident.id,
+                          departmentCode: complaintDept,
+                          gatewayName: 'BBMP Sahaya 2.0 (Demo)',
+                          title: complaintTitle,
+                          summary: complaintSummary,
+                          actorName: operatorName,
+                        });
+                        setModal(null);
+                        onToast('Prepared complaint package (BBMP gateway NOT CONNECTED)');
+                      } catch (err: any) {
+                        onToast(err?.message || 'Complaint preparation failed');
+                      }
                     }}
                   >
                     Generate Demo Packet
@@ -865,7 +897,7 @@ export function IncidentDetailView({
                   <button
                     type="button"
                     className="fg-btn fg-btn-primary"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!reasonInput.trim()) {
                         setFormError('Reason is required.');
                         return;
@@ -874,18 +906,22 @@ export function IncidentDetailView({
                         incident.status === 'closed' || incident.status === 'rejected'
                           ? 'reopen'
                           : 'close';
-                      floodGuardService.closeOrReopenIncident(
-                        incident.id,
-                        action,
-                        operatorName,
-                        reasonInput
-                      );
-                      setModal(null);
-                      onToast(
-                        action === 'close'
-                          ? `Closed ${incident.id}`
-                          : `Reopened ${incident.id}`
-                      );
+                      try {
+                        await authorityClient.closeOrReopenIncident(
+                          incident.id,
+                          action,
+                          operatorName,
+                          reasonInput
+                        );
+                        setModal(null);
+                        onToast(
+                          action === 'close'
+                            ? `Closed ${incident.id}`
+                            : `Reopened ${incident.id}`
+                        );
+                      } catch (err: any) {
+                        setFormError(err?.message || 'Transition failed.');
+                      }
                     }}
                   >
                     Confirm

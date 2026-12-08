@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, CheckCircle2, Eye, Search } from 'lucide-react';
-import { CATEGORY_META, floodGuardService, type FloodGuardStoreSnapshot } from '@floodguard/shared';
+import { CATEGORY_META, type FloodGuardStoreSnapshot } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 import type { IncidentStatus, SeverityLevel } from '@floodguard/design-system';
 import { SeverityBadge, StatusBadge, formatRelativeTime } from './Badges';
 
@@ -306,9 +307,13 @@ export function PriorityQueueView({
                             className="fg-btn fg-btn-success"
                             style={{ padding: '6px 9px', fontSize: 12 }}
                             title="Quick Verify Incident"
-                            onClick={() => {
-                              floodGuardService.verifyIncident(inc.id, operatorName);
-                              onToast(`Verified ${inc.id}`);
+                            onClick={async () => {
+                              try {
+                                await authorityClient.verifyIncident(inc.id, operatorName);
+                                onToast(`Verified ${inc.id}`);
+                              } catch (err: any) {
+                                onToast(err?.message || 'Verification failed');
+                              }
                             }}
                           >
                             <CheckCircle2 size={13} />

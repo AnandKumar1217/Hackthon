@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Clock, FileText, PlusCircle, Truck } from 'lucide-react';
-import {
-  floodGuardService,
-  type Department,
-  type FloodGuardStoreSnapshot,
+import type {
+  Department,
+  FloodGuardStoreSnapshot,
 } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 import { formatRelativeTime } from './Badges';
 
 interface ViewProps {
@@ -144,11 +144,15 @@ export function TeamAssignmentView({ store, operatorName, onOpenIncidentDetail, 
               <button
                 type="button"
                 className="fg-btn fg-btn-primary"
-                onClick={() => {
+                onClick={async () => {
                   if (targetIncidentId) {
-                    floodGuardService.assignTeam(targetIncidentId, dispatchTeamId, operatorName, notes);
-                    setDispatchTeamId(null);
-                    onToast(`Dispatched unit to ${targetIncidentId}`);
+                    try {
+                      await authorityClient.assignTeam(targetIncidentId, dispatchTeamId, operatorName, notes);
+                      setDispatchTeamId(null);
+                      onToast(`Dispatched unit to ${targetIncidentId}`);
+                    } catch (err: any) {
+                      onToast(err?.message || 'Team dispatch failed');
+                    }
                   }
                 }}
               >
@@ -265,23 +269,27 @@ export function ComplaintGatewayView({
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !summary.trim()) {
       onToast('Please enter both complaint title and operational summary.');
       return;
     }
-    const created = floodGuardService.prepareComplaint({
-      incidentId,
-      departmentCode: dept,
-      gatewayName: gateway,
-      title,
-      summary,
-      actorName: operatorName,
-    });
-    setTitle('');
-    setSummary('');
-    onToast(`Prepared Demo Complaint ${created.referenceCode}`);
+    try {
+      await authorityClient.prepareComplaint({
+        incidentId,
+        departmentCode: dept,
+        gatewayName: gateway,
+        title,
+        summary,
+        actorName: operatorName,
+      });
+      setTitle('');
+      setSummary('');
+      onToast('Prepared complaint package (external gateway NOT CONNECTED)');
+    } catch (err: any) {
+      onToast(err?.message || 'Complaint preparation failed');
+    }
   };
 
   return (

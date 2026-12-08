@@ -9,11 +9,11 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import {
-  floodGuardService,
-  type AuthorityUser,
-  type FloodGuardStoreSnapshot,
+import type {
+  AuthorityUser,
+  FloodGuardStoreSnapshot,
 } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 import { formatRelativeTime } from './Badges';
 
 export function DataSourceMonitoringView({ store }: { store: FloodGuardStoreSnapshot }) {
@@ -200,11 +200,15 @@ export function UserRoleManagementView({
                       className="fg-select"
                       style={{ width: 175, padding: '5px 8px', fontSize: 12 }}
                       value={u.role}
-                      onChange={(e) => {
-                        floodGuardService.updateAuthorityUser(u.id, {
-                          role: e.target.value as AuthorityUser['role'],
-                        });
-                        onToast(`Updated role for ${u.name}`);
+                      onChange={async (e) => {
+                        try {
+                          await authorityClient.updateAuthorityUser(u.id, {
+                            role: e.target.value as AuthorityUser['role'],
+                          });
+                          onToast(`Updated role for ${u.name}`);
+                        } catch (err: any) {
+                          onToast(err?.message || 'Requires ADMIN role to modify users');
+                        }
                       }}
                     >
                       <option value="Command Officer">Command Officer</option>
@@ -231,9 +235,13 @@ export function UserRoleManagementView({
                       type="button"
                       className="fg-btn fg-btn-secondary"
                       style={{ padding: '5px 10px', fontSize: 12 }}
-                      onClick={() => {
-                        floodGuardService.updateAuthorityUser(u.id, { active: !u.active });
-                        onToast(`${u.active ? 'Suspended' : 'Activated'} ${u.name}`);
+                      onClick={async () => {
+                        try {
+                          await authorityClient.updateAuthorityUser(u.id, { active: !u.active });
+                          onToast(`${u.active ? 'Suspended' : 'Activated'} ${u.name}`);
+                        } catch (err: any) {
+                          onToast(err?.message || 'Requires ADMIN role');
+                        }
                       }}
                     >
                       {u.active ? 'Suspend' : 'Activate'}
@@ -287,18 +295,23 @@ export function UserRoleManagementView({
               <button
                 type="button"
                 className="fg-btn fg-btn-primary"
-                onClick={() => {
+                onClick={async () => {
                   if (!name.trim() || !email.trim()) return;
-                  floodGuardService.addAuthorityUser({
-                    name: name.trim(),
-                    email: email.trim(),
-                    role,
-                    department: dept,
-                    assignedZones: ['South'],
-                    active: true,
-                  });
-                  setShowAdd(false);
-                  onToast(`Added ${name.trim()} to operator roster`);
+                  try {
+                    await authorityClient.addAuthorityUser({
+                      name: name.trim(),
+                      email: email.trim(),
+                      role,
+                      department: dept,
+                      assignedZones: ['South'],
+                      active: true,
+                    });
+                    setShowAdd(false);
+                    onToast(`Added ${name.trim()} to operator roster`);
+                  } catch (err: any) {
+                    setShowAdd(false);
+                    onToast(err?.message || 'Use CLI seed-admin or register endpoint');
+                  }
                 }}
               >
                 Add Operator
@@ -420,7 +433,7 @@ export function SystemSettingsView({
               onChange={(e) => {
                 const mode = e.target.value as typeof settings.demoScenarioMode;
                 const rain = mode === 'cloudburst_stress' ? 82 : mode === 'heavy_rain_burst' ? 54 : 18;
-                floodGuardService.updateSettings({
+                authorityClient.updateSettings({
                   demoScenarioMode: mode,
                   simulatedRainfallMmHr: rain,
                 });
@@ -443,7 +456,7 @@ export function SystemSettingsView({
               max={100}
               value={settings.simulatedRainfallMmHr}
               onChange={(e) =>
-                floodGuardService.updateSettings({ simulatedRainfallMmHr: Number(e.target.value) })
+                authorityClient.updateSettings({ simulatedRainfallMmHr: Number(e.target.value) })
               }
               style={{ width: '100%' }}
             />
@@ -454,7 +467,7 @@ export function SystemSettingsView({
               type="checkbox"
               checked={settings.autoClusterDuplicates}
               onChange={(e) =>
-                floodGuardService.updateSettings({ autoClusterDuplicates: e.target.checked })
+                authorityClient.updateSettings({ autoClusterDuplicates: e.target.checked })
               }
             />
             <span>Flag nearby duplicate candidates automatically in AI advisory</span>
@@ -485,9 +498,9 @@ export function SystemSettingsView({
           <button
             type="button"
             className="fg-btn fg-btn-danger"
-            onClick={() => {
-              floodGuardService.resetDemoData();
-              onToast('Restored baseline synthetic Bengaluru demonstration dataset');
+            onClick={async () => {
+              await authorityClient.resetDemoData();
+              onToast('Refreshed operational state from backend database');
             }}
           >
             <RefreshCw size={14} /> Reset Demonstration Dataset

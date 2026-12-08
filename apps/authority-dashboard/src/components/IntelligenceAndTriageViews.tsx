@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Building2, Cpu, GitMerge, ShieldCheck } from 'lucide-react';
-import {
-  floodGuardService,
-  type Department,
-  type FloodGuardStoreSnapshot,
+import type {
+  Department,
+  FloodGuardStoreSnapshot,
 } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 import type { SeverityLevel } from '@floodguard/design-system';
 import { SeverityBadge, StatusBadge } from './Badges';
 
@@ -148,15 +148,19 @@ export function AIIntelligenceView({
               <button
                 type="button"
                 className="fg-btn fg-btn-primary"
-                onClick={() => {
-                  floodGuardService.overrideSeverity(
-                    overrideTarget,
-                    newSeverity,
-                    operatorName,
-                    reason || 'Operator reassessment'
-                  );
-                  setOverrideTarget(null);
-                  onToast(`Updated severity for ${overrideTarget} to ${newSeverity.toUpperCase()}`);
+                onClick={async () => {
+                  try {
+                    await authorityClient.overrideSeverity(
+                      overrideTarget,
+                      newSeverity,
+                      operatorName,
+                      reason || 'Operator reassessment'
+                    );
+                    setOverrideTarget(null);
+                    onToast(`Updated severity for ${overrideTarget} to ${newSeverity.toUpperCase()}`);
+                  } catch (err: any) {
+                    onToast(err?.message || 'Severity override failed');
+                  }
                 }}
               >
                 Apply Override
@@ -237,9 +241,13 @@ export function DuplicateReviewView({
                 <button
                   type="button"
                   className="fg-btn fg-btn-primary"
-                  onClick={() => {
-                    floodGuardService.mergeIncidents(primary.id, candidate.id, operatorName);
-                    onToast(`Merged ${candidate.id} into ${primary.id}`);
+                  onClick={async () => {
+                    try {
+                      await authorityClient.mergeIncidents(primary.id, candidate.id, operatorName);
+                      onToast(`Merged ${candidate.id} into ${primary.id}`);
+                    } catch (err: any) {
+                      onToast(err?.message || 'Merge failed');
+                    }
                   }}
                 >
                   <GitMerge size={14} /> Merge {candidate.id} into {primary.id}
@@ -346,10 +354,14 @@ export function JurisdictionView({
                       className="fg-select"
                       style={{ width: 175, padding: '6px 8px', fontSize: 12 }}
                       value={inc.recommendedDepartment}
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const dept = e.target.value as Department['code'];
-                        floodGuardService.overrideJurisdiction(inc.id, dept, operatorName);
-                        onToast(`Routed ${inc.id} to ${dept}`);
+                        try {
+                          await authorityClient.overrideJurisdiction(inc.id, dept, operatorName);
+                          onToast(`Routed ${inc.id} to ${dept}`);
+                        } catch (err: any) {
+                          onToast(err?.message || 'Jurisdiction update failed');
+                        }
                       }}
                     >
                       {store.departments.map((d) => (

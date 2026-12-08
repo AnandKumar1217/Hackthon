@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Shield, ArrowRight, AlertCircle, UserCheck } from 'lucide-react';
 import type { AuthorityUser } from '@floodguard/shared';
+import { authorityClient } from '../services/client';
 import { BrandLogo } from './Badges';
 
 interface Props {
@@ -8,29 +9,68 @@ interface Props {
   onLogin: (user: AuthorityUser) => void;
 }
 
+const DEMO_OPERATORS: Array<{ email: string; role: AuthorityUser['role']; name: string }> = [
+  {
+    email: 'ananya.deshmukh@floodguard.demo',
+    role: 'Command Officer',
+    name: 'Ananya Deshmukh, IAS',
+  },
+  {
+    email: 'karthik.gowda@floodguard.demo',
+    role: 'Ward Engineer',
+    name: 'Karthik Gowda',
+  },
+];
+
 export function AuthLoginScreen({ users, onLogin }: Props) {
-  const [email, setEmail] = useState(users[0]?.email ?? 'ananya.deshmukh@floodguard.demo');
-  const [password, setPassword] = useState('BengaluruOps#2026');
+  const [email, setEmail] = useState('ananya.deshmukh@floodguard.demo');
+  const [password, setPassword] = useState('DemoPass#2026');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const performLogin = async (loginEmail: string, loginPass: string, fallbackRole?: AuthorityUser['role']) => {
     setError('');
-    if (!email.trim() || !email.includes('@')) {
+    if (!loginEmail.trim() || !loginEmail.includes('@')) {
       setError('Enter a valid institutional operator email.');
       return;
     }
-    if (password.trim().length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (loginPass.trim().length < 4) {
+      setError('Password must be at least 4 characters.');
       return;
     }
-    const matched =
-      users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase()) ?? users[0];
-    if (!matched.active) {
-      setError('This operator account is currently suspended.');
-      return;
+    setLoading(true);
+    try {
+      await authorityClient.login(loginEmail.trim(), loginPass);
+      const authUser = authorityClient.getAuthenticatedUser();
+      if (authUser && authUser.role === 'CITIZEN') {
+        await authorityClient.logout();
+        setError('Citizen accounts cannot access the Authority Operations Dashboard.');
+        setLoading(false);
+        return;
+      }
+      const matched = users.find((u) => u.email.toLowerCase() === loginEmail.trim().toLowerCase());
+      onLogin(
+        matched ?? {
+          id: authUser?.id ?? 'op-1',
+          name: authUser?.fullName ?? loginEmail,
+          email: authUser?.email ?? loginEmail,
+          role: fallbackRole ?? (authUser?.role === 'ADMIN' ? 'Command Officer' : 'Ward Engineer'),
+          department: 'Bengaluru Flood Command Cell',
+          assignedZones: ['All Zones'],
+          active: true,
+          lastActive: 'Active now',
+        }
+      );
+    } catch (err: any) {
+      setError(err?.message || 'Authentication failed. Check backend connectivity and credentials.');
+    } finally {
+      setLoading(false);
     }
-    onLogin(matched);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void performLogin(email, password);
   };
 
   return (
@@ -101,9 +141,9 @@ export function AuthLoginScreen({ users, onLogin }: Props) {
               lineHeight: 1.5,
             }}
           >
-            <strong>DEMONSTRATION ENVIRONMENT:</strong> This portal uses synthetic Bengaluru
-            demonstration scenarios. Government APIs, CCTV feeds, and live weather radars are not
-            connected in Phase 1.
+            <strong>PHASE 2 FULL-STACK MODE:</strong> Authenticated via JWT + PostgreSQL backend (
+            <span className="fg-mono">{authorityClient.mode.toUpperCase()}</span>). External municipal
+            APIs and CCTV feeds remain disconnected.
           </div>
         </div>
 
@@ -177,21 +217,27 @@ export function AuthLoginScreen({ users, onLogin }: Props) {
               </div>
             )}
 
-            <button type="submit" className="fg-btn fg-btn-primary" style={{ padding: '11px 16px' }}>
-              <span>Enter Command Center</span>
+            <button
+              type="submit"
+              disabled={loading}
+              className="fg-btn fg-btn-primary"
+              style={{ padding: '11px 16px' }}
+            >
+              <span>{loading ? 'Authenticating...' : 'Enter Command Center'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
 
           <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid #1B2E4B' }}>
             <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 600, marginBottom: 10 }}>
-              QUICK DEMO ROLE SWITCHER
+              SEEDED DEMO OPERATOR ACCOUNTS (DEV)
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {users.slice(0, 4).map((u) => (
+              {DEMO_OPERATORS.map((u) => (
                 <button
-                  key={u.id}
+                  key={u.email}
                   type="button"
+                  disabled={loading}
                   className="fg-btn fg-btn-secondary"
                   style={{
                     justifyContent: 'flex-start',
@@ -199,7 +245,7 @@ export function AuthLoginScreen({ users, onLogin }: Props) {
                     fontSize: 11,
                     textAlign: 'left',
                   }}
-                  onClick={() => onLogin(u)}
+                  onClick={() => void performLogin(u.email, 'DemoPass#2026', u.role)}
                 >
                   <UserCheck size={13} color="#22D3EE" />
                   <div style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
