@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.expo/
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+pgdata/
+services/backend/storage/

@@ -1,0 +1,23 @@
+{
+  "name": "floodguard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FLOODGUARD — Urban Flood Intelligence & Response Orchestration Platform (Bengaluru)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:authority": "npm --workspace=@floodguard/authority-dashboard run dev",
+    "dev:citizen": "npm --workspace=@floodguard/citizen-app run web",
+    "build:authority": "npm --workspace=@floodguard/authority-dashboard run build",
+    "typecheck": "npm --workspace=@floodguard/authority-dashboard run typecheck && npm --workspace=@floodguard/citizen-app run typecheck",
+    "test": "npm --workspace=@floodguard/shared test"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@4.70.1"
+  },
+  "devDependencies": {
+    "rollup": "npm:@rollup/wasm-node@^4.70.1"
+  }
+}
