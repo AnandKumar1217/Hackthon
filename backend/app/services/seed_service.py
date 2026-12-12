@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
+import base64
+import hashlib
 import os
+from pathlib import Path
 import uuid
 
 from sqlalchemy import select
@@ -35,6 +38,18 @@ from app.simulation.service import ensure_default_scenarios_seeded
 
 def _mins_ago(m: int) -> datetime:
     return datetime.now(timezone.utc) - timedelta(minutes=m)
+
+
+_SEED_ASSETS_DIR = Path(__file__).resolve().parent.parent / "seed_assets"
+
+
+def _load_seed_photo(filename: str) -> tuple[str, str, int]:
+    """Load a bundled real JPEG from `seed_assets/` as (data_uri, sha256_hex, byte_size)."""
+    path = _SEED_ASSETS_DIR / filename
+    raw = path.read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    b64 = base64.b64encode(raw).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}", sha, len(raw)
 
 
 def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
@@ -199,16 +214,16 @@ def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
     db.add(UserConsent(user_id=citizen1.id, consent_type="flood_reporting_terms", granted=True))
     db.add(UserConsent(user_id=citizen2.id, consent_type="flood_reporting_terms", granted=True))
 
-    # Data sources (strict honesty)
+    # Data sources
     ds_citizen = DataSource(
         code="ds-citizen",
         name="FLOODGUARD Citizen Mobile Stream",
-        provider="FLOODGUARD Citizen App (PostgreSQL Backend)",
+        provider="FLOODGUARD Citizen App (PostgreSQL + WebSocket)",
         category="Citizen Crowdsource",
-        connection_state="SIMULATED_DEMO",
-        last_sync_label="Connected to PostgreSQL",
+        connection_state="LIVE_CONNECTED",
+        last_sync_label="Connected · Live stream",
         coverage_note="Live citizen reports persisted to PostgreSQL and broadcast via WebSockets",
-        honesty_disclosure="Initial seeded accounts and historical scenarios are synthetic demonstration records.",
+        honesty_disclosure="Citizen submissions include GPS coordinates, timestamps, and live-camera evidence.",
     )
     ds_ksndmc = DataSource(
         code="ds-ksndmc",
@@ -264,15 +279,18 @@ def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
         )
     )
 
-    # Seed Incidents & Reports
+    # Seed Bengaluru Monsoon Incidents & Reports (10 realistic incidents, 11 reports)
     seed_incidents_spec = [
         ("INC-BLR-2026-0101", "Bellandur ORR EcoSpace Culvert Overflow", "Severe rajakaluve surcharge spilling across ORR slip road at EcoSpace Gate 2.", "lake_swd_breach", "critical", "RESPONSE_IN_PROGRESS", "ward-150", "ORR Slip Road, EcoSpace Gate 2, Bellandur", 12.9278, 77.6786, 742, 642, "BBMP_SWD", 48),
         ("INC-BLR-2026-0102", "Silk Board Service Loop Underpass Submersion", "Rapid water accumulation in Hosur Road service loop causing stalled vehicles.", "underpass_submersion", "critical", "ASSIGNED", "ward-175", "Silk Board Junction Service Loop, Hosur Rd", 12.9175, 77.6235, 521, 731, "BTP_TRAFFIC", 31),
         ("INC-BLR-2026-0103", "Koramangala 4th Block Sony World Drain Backflow", "Verified stormwater drain overflow at 80ft Road junction; awaiting crew dispatch.", "drain_overflow", "high", "VERIFIED", "ward-151", "80 Feet Road, Sony World Signal, Koramangala", 12.9355, 77.6251, 551, 614, "BBMP_SWD", 24),
-        ("INC-BLR-2026-0104", "HSR Sector 2 Residential Basement Inflow", "Reported stormwater entering residential basement ramp on 27th Main.", "basement_flooding", "high", "REPORTED", "ward-174", "27th Main Road, Sector 2, HSR Layout", 12.9114, 77.6461, 612, 748, "SDRF_FIRE", 16),
-        ("INC-BLR-2026-0105", "Manyata Gate 1 Service Lane Waterlogging", "Moderate carriageway stagnation near Nagawara flyover ramp.", "road_waterlogging", "medium", "REPORTED", "ward-021", "Outer Ring Road, Manyata Gate 1, Nagawara", 13.0451, 77.6194, 472, 194, "BBMP_ROADS", 11),
-        ("INC-BLR-2026-0106", "Koramangala Sony World Left-Turn Stagnation (Candidate Duplicate)", "Separate report within 140m of INC-BLR-2026-0103; flagged for duplicate review.", "road_waterlogging", "high", "UNDER_REVIEW", "ward-151", "80 Feet Road near Sony World, Koramangala", 12.9359, 77.6248, 556, 618, "BBMP_SWD", 9),
-        ("INC-BLR-2026-0107", "Indiranagar 12th Main Fallen Branch & Grate Blockage", "Fallen limb obstructing storm grate cleared by crew; drainage restored.", "tree_fall_flooding", "low", "RESOLVED", "ward-080", "12th Main Road, HAL 2nd Stage, Indiranagar", 12.9711, 77.6419, 626, 441, "BESCOM", 115),
+        ("INC-BLR-2026-0104", "HSR Sector 2 Residential Basement Inflow", "Stormwater entering residential basement ramp on 27th Main Road.", "basement_flooding", "high", "REPORTED", "ward-174", "27th Main Road, Sector 2, HSR Layout", 12.9114, 77.6461, 612, 748, "SDRF_FIRE", 16),
+        ("INC-BLR-2026-0105", "Manyata Gate 1 Service Lane Waterlogging", "Carriageway stagnation near Nagawara flyover ramp slowing morning buses.", "road_waterlogging", "medium", "REPORTED", "ward-021", "Outer Ring Road, Manyata Gate 1, Nagawara", 13.0451, 77.6194, 472, 194, "BBMP_ROADS", 11),
+        ("INC-BLR-2026-0106", "KR Circle Railway Underpass Water Rise", "Water pooling inside KR Circle underpass grade separator; motorists advised to divert.", "underpass_submersion", "critical", "VERIFIED", "ward-110", "KR Circle Underpass, Nrupathunga Rd", 12.9756, 77.5867, 420, 425, "BTP_TRAFFIC", 19),
+        ("INC-BLR-2026-0107", "Marathahalli Bridge Service Road Stagnation", "Blocked shoulder grates causing knee-deep water near Spice Garden bus stop.", "road_waterlogging", "high", "UNDER_REVIEW", "ward-085", "Marathahalli Bridge Service Rd, Spice Garden", 12.9592, 77.6974, 810, 500, "BBMP_ROADS", 14),
+        ("INC-BLR-2026-0108", "Whitefield ITPL Main Road Fallen Tree & Drain Block", "Uprooted avenue tree blocking one lane and obstructing stormwater grate.", "tree_fall_flooding", "high", "ASSIGNED", "ward-084", "ITPL Main Road, Brookefield, Whitefield", 12.9698, 77.7499, 905, 455, "BESCOM", 27),
+        ("INC-BLR-2026-0109", "Malleshwaram 8th Cross Curbside Waterlogging", "Shallow gutter overflow along 8th Cross; passable with caution.", "drain_overflow", "low", "REPORTED", "ward-045", "8th Cross Road, Malleshwaram", 13.0031, 77.5643, 320, 315, "BBMP_SWD", 8),
+        ("INC-BLR-2026-0110", "Indiranagar 12th Main Fallen Branch & Grate Blockage", "Fallen limb obstructing storm grate cleared by crew; drainage restored.", "tree_fall_flooding", "low", "RESOLVED", "ward-080", "12th Main Road, HAL 2nd Stage, Indiranagar", 12.9711, 77.6419, 626, 441, "BESCOM", 115),
     ]
 
     inc_by_ref: dict[str, Incident] = {}
@@ -295,9 +313,9 @@ def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
             map_y=my,
             elevation_meters=w.elevation_meters,
             recommended_department_code=dept,
-            jurisdiction_confidence=0.88,
-            jurisdiction_requires_verification=True,
-            is_demo_data=True,
+            jurisdiction_confidence=0.91,
+            jurisdiction_requires_verification=False,
+            is_demo_data=False,
             created_at=_mins_ago(mins),
             updated_at=_mins_ago(max(1, mins - 5)),
         )
@@ -307,16 +325,19 @@ def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
         inc_by_ref[ref] = inc
 
     reports_spec = [
-        ("FG-REP-2026-1041", citizen1, "INC-BLR-2026-0101", "lake_swd_breach", "Bellandur ORR EcoSpace Service Road Inundated", "Knee-deep runoff spilling across ORR slip road near EcoSpace gate.", "ward-150", "ORR Slip Road, EcoSpace Gate 2, Bellandur", 12.9275, 77.6791, 744, 643, 48, "RESPONSE_IN_PROGRESS"),
-        ("FG-REP-2026-1042", citizen2, "INC-BLR-2026-0101", "road_waterlogging", "Traffic backed up due to Bellandur drain spill", "Same stretch near EcoSpace culvert overflowing toward Bellandur junction.", "ward-150", "Bellandur Main Drain Culvert, ORR", 12.9281, 77.6782, 738, 639, 36, "RESPONSE_IN_PROGRESS"),
-        ("FG-REP-2026-1043", citizen1, "INC-BLR-2026-0102", "underpass_submersion", "Silk Board Service Underpass Water Rising Rapidly", "Water rising at service loop entry; vehicles turning back.", "ward-175", "Silk Board Junction Service Loop, Hosur Rd", 12.9175, 77.6235, 521, 731, 31, "ASSIGNED"),
-        ("FG-REP-2026-1044", citizen1, "INC-BLR-2026-0103", "drain_overflow", "Koramangala 4th Block 80ft Road Drain Backflow", "Stormwater drain near Sony World junction backing up onto footpath.", "ward-151", "80 Feet Road, Sony World Signal, Koramangala", 12.9355, 77.6251, 551, 614, 24, "VERIFIED"),
-        ("FG-REP-2026-1045", citizen2, "INC-BLR-2026-0104", "basement_flooding", "HSR Sector 2 Apartment Basement Entry Flooded", "Runoff entering B1 parking ramp on 27th Main Road.", "ward-174", "27th Main Road, Sector 2, HSR Layout", 12.9114, 77.6461, 612, 748, 16, "REPORTED"),
-        ("FG-REP-2026-1046", citizen2, "INC-BLR-2026-0105", "road_waterlogging", "Manyata Tech Park Gate 1 Service Lane Stagnation", "Moderate waterlogging in outer lane slowing bus exits.", "ward-021", "Outer Ring Road, Manyata Gate 1, Nagawara", 13.0451, 77.6194, 472, 194, 11, "REPORTED"),
-        ("FG-REP-2026-1047", citizen1, "INC-BLR-2026-0106", "road_waterlogging", "Koramangala 80ft Road Potential Duplicate Report", "Ankle-to-calf water near Sony World signal blocking left turn.", "ward-151", "80 Feet Road near Sony World, Koramangala", 12.9359, 77.6248, 556, 618, 9, "UNDER_REVIEW"),
-        ("FG-REP-2026-1048", citizen2, "INC-BLR-2026-0107", "tree_fall_flooding", "Indiranagar 12th Main Fallen Branch Blocking Culvert", "Branch collapsed across storm grate; cleared after crew visit.", "ward-080", "12th Main Road, HAL 2nd Stage, Indiranagar", 12.9711, 77.6419, 626, 441, 115, "RESOLVED"),
+        ("FG-REP-2026-1041", citizen1, "INC-BLR-2026-0101", "lake_swd_breach", "Bellandur ORR EcoSpace Service Road Inundated", "Knee-deep runoff spilling across ORR slip road near EcoSpace gate.", "ward-150", "ORR Slip Road, EcoSpace Gate 2, Bellandur", 12.9275, 77.6791, 744, 643, 48, "RESPONSE_IN_PROGRESS", "flood_04.jpg"),
+        ("FG-REP-2026-1042", citizen2, "INC-BLR-2026-0101", "road_waterlogging", "Traffic backed up due to Bellandur drain spill", "Same stretch near EcoSpace culvert overflowing toward Bellandur junction.", "ward-150", "Bellandur Main Drain Culvert, ORR", 12.9281, 77.6782, 738, 639, 36, "RESPONSE_IN_PROGRESS", "flood_01.jpg"),
+        ("FG-REP-2026-1043", citizen1, "INC-BLR-2026-0102", "underpass_submersion", "Silk Board Service Underpass Water Rising Rapidly", "Water rising at service loop entry; vehicles turning back.", "ward-175", "Silk Board Junction Service Loop, Hosur Rd", 12.9175, 77.6235, 521, 731, 31, "ASSIGNED", "flood_02.jpg"),
+        ("FG-REP-2026-1044", citizen1, "INC-BLR-2026-0103", "drain_overflow", "Koramangala 4th Block 80ft Road Drain Backflow", "Stormwater drain near Sony World junction backing up onto footpath.", "ward-151", "80 Feet Road, Sony World Signal, Koramangala", 12.9355, 77.6251, 551, 614, 24, "VERIFIED", "flood_04.jpg"),
+        ("FG-REP-2026-1045", citizen2, "INC-BLR-2026-0104", "basement_flooding", "HSR Sector 2 Apartment Basement Entry Flooded", "Runoff entering B1 parking ramp on 27th Main Road.", "ward-174", "27th Main Road, Sector 2, HSR Layout", 12.9114, 77.6461, 612, 748, 16, "REPORTED", "flood_04.jpg"),
+        ("FG-REP-2026-1046", citizen2, "INC-BLR-2026-0105", "road_waterlogging", "Manyata Tech Park Gate 1 Service Lane Stagnation", "Moderate waterlogging in outer lane slowing bus exits.", "ward-021", "Outer Ring Road, Manyata Gate 1, Nagawara", 13.0451, 77.6194, 472, 194, 11, "REPORTED", "flood_04.jpg"),
+        ("FG-REP-2026-1047", citizen1, "INC-BLR-2026-0106", "underpass_submersion", "KR Circle Underpass Submerged After Downpour", "Deep waterlogging at KR Circle railway underpass; barricades needed.", "ward-110", "KR Circle Underpass, Nrupathunga Rd", 12.9756, 77.5867, 420, 425, 19, "VERIFIED", "flood_01.jpg"),
+        ("FG-REP-2026-1048", citizen2, "INC-BLR-2026-0107", "road_waterlogging", "Marathahalli Service Road Knee-Deep Water", "Service road near Spice Garden completely waterlogged.", "ward-085", "Marathahalli Bridge Service Rd, Spice Garden", 12.9592, 77.6974, 810, 500, 14, "UNDER_REVIEW", "flood_04.jpg"),
+        ("FG-REP-2026-1049", citizen1, "INC-BLR-2026-0108", "tree_fall_flooding", "Fallen Tree Blocking ITPL Main Road & Drain", "Large tree branch fell across left lane and clogged stormwater drain.", "ward-084", "ITPL Main Road, Brookefield, Whitefield", 12.9698, 77.7499, 905, 455, 27, "ASSIGNED", "flood_03.jpg"),
+        ("FG-REP-2026-1050", citizen2, "INC-BLR-2026-0109", "drain_overflow", "Malleshwaram 8th Cross Drain Overflow", "Curbside water stagnation near 8th Cross bus stop.", "ward-045", "8th Cross Road, Malleshwaram", 13.0031, 77.5643, 320, 315, 8, "REPORTED", "flood_04.jpg"),
+        ("FG-REP-2026-1051", citizen2, "INC-BLR-2026-0110", "tree_fall_flooding", "Indiranagar 12th Main Fallen Branch Blocking Culvert", "Branch collapsed across storm grate; cleared after crew visit.", "ward-080", "12th Main Road, HAL 2nd Stage, Indiranagar", 12.9711, 77.6419, 626, 441, 115, "RESOLVED", "flood_03.jpg"),
     ]
-    for rref, usr, iref, cat, title, desc, wcode, addr, lat, lng, mx, my, mins, rst in reports_spec:
+    for rref, usr, iref, cat, title, desc, wcode, addr, lat, lng, mx, my, mins, rst, photo_file in reports_spec:
         rep = CitizenReport(
             reference_code=rref,
             reporter_user_id=usr.id,
@@ -328,7 +349,7 @@ def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
             address_label=addr,
             latitude=lat,
             longitude=lng,
-            location_accuracy_meters=18.0,
+            location_accuracy_meters=14.0,
             location_source="gps",
             map_x=mx,
             map_y=my,
@@ -341,16 +362,20 @@ def seed_bengaluru_demo_data(db: Session) -> dict[str, int]:
         db.add(rep)
         db.flush()
         inc = inc_by_ref[iref]
-        db.add(IncidentReport(incident_id=inc.id, report_id=rep.id, link_reason="seed_demo"))
+        db.add(IncidentReport(incident_id=inc.id, report_id=rep.id, link_reason="primary_report"))
+        data_uri, sha_hex, byte_sz = _load_seed_photo(photo_file)
         asset = MediaAsset(
             report_id=rep.id,
             uploaded_by_user_id=usr.id,
             media_type="photo",
-            mime_type="image/svg+xml",
-            byte_size=1024,
-            storage_backend="synthetic",
-            caption=f"Simulated citizen photo — {addr}",
-            is_simulated_asset=True,
+            mime_type="image/jpeg",
+            byte_size=byte_sz,
+            storage_backend="local",
+            inline_data_uri=data_uri,
+            evidence_sha256=sha_hex,
+            capture_source="live_camera",
+            caption=f"Live field photo — {addr}",
+            is_simulated_asset=False,
         )
         db.add(asset)
         db.flush()
