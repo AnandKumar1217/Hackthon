@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "FLOODGUARD Citizen",
+    "slug": "floodguard-citizen",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-dev-client",
+      [
+        "expo-maps",
+        {
+          "requestLocationPermission": true,
+          "locationPermission": "Allow FLOODGUARD to access your location for local weather and flood reporting."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FLOODGUARD to access your real device location for live weather and flood alerts."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow FLOODGUARD to capture live flood photos for verification by urban authorities."
+        }
+      ]
+    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A1628"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.floodguard.citizen",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used to attach accurate Bengaluru flood location pins and display nearby safety alerts.",
+        "NSCameraUsageDescription": "Used to capture live flood photos for verified emergency triage.",
+        "NSPhotoLibraryUsageDescription": "Used to attach existing flood evidence photos to reports."
+      }
+    },
+    "android": {
+      "package": "org.floodguard.citizen",
+      "versionCode": 1,
+      "usesCleartextTraffic": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#0A1628",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "apiUrlEnvVar": "EXPO_PUBLIC_API_URL"
+    }
+  }
+}

@@ -5,9 +5,7 @@ services:
     environment:
       POSTGRES_DB: floodguard
       POSTGRES_USER: floodguard
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-floodguard_dev_change_me}
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - floodguard_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +17,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: floodguard-redis
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -29,21 +26,39 @@ services:
 
   backend:
     build:
-      context: ./services/backend
+      context: ./backend
       dockerfile: Dockerfile
     container_name: floodguard-backend
-    env_file:
-      - ./services/backend/.env.example
     environment:
-      DATABASE_URL: postgresql+pg8000://floodguard:${POSTGRES_PASSWORD:-floodguard_dev_change_me}@postgres:5432/floodguard
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEBUG: "false"
+      DATABASE_URL: postgresql+pg8000://floodguard:${POSTGRES_PASSWORD}@postgres:5432/floodguard
       REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a strong 32+ char JWT_SECRET_KEY in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8082}
+      ENABLE_EXTERNAL_LIVE_SYNC: ${ENABLE_EXTERNAL_LIVE_SYNC:-true}
     ports:
       - "8000:8000"
+    volumes:
+      - floodguard_media:/app/storage
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
 
+  authority-dashboard:
+    build:
+      context: .
+      dockerfile: frontend/authority-dashboard/Dockerfile
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    container_name: floodguard-authority-dashboard
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
 volumes:
   floodguard_pgdata:
+  floodguard_media:
