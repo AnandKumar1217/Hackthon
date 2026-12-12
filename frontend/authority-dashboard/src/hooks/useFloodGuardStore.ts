@@ -15,7 +15,26 @@ export function useFloodGuardStore(): FloodGuardStoreSnapshot {
       void authorityClient.refresh();
       authorityClient.connectRealtime();
     }
+
+    const syncIfAuthed = () => {
+      if (authorityClient.isAuthenticated()) {
+        void authorityClient.refresh();
+      }
+    };
+
+    const timer = window.setInterval(syncIfAuthed, 15000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncIfAuthed();
+      }
+    };
+    window.addEventListener('focus', syncIfAuthed);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', syncIfAuthed);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribe();
       authorityClient.disconnectRealtime();
     };

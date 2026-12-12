@@ -54,7 +54,7 @@ export function CommandOverviewView({
   ).length;
 
   const topUrgent = [...incidents]
-    .filter((i) => i.status !== 'closed' && i.status !== 'rejected')
+    .filter((i) => i.status !== 'resolved' && i.status !== 'closed' && i.status !== 'rejected')
     .sort((a, b) => b.priorityScore.fpi - a.priorityScore.fpi)
     .slice(0, 5);
 
@@ -108,7 +108,7 @@ export function CommandOverviewView({
               margin: 0,
               fontSize: 26,
               fontWeight: 800,
-              color: '#172B4D',
+              color: '#0F172A',
               letterSpacing: '-0.025em',
             }}
           >
@@ -116,7 +116,7 @@ export function CommandOverviewView({
           </h1>
           <p style={{ margin: 0, fontSize: 14, color: '#475569', maxWidth: 640, lineHeight: 1.5 }}>
             {totalActiveCount} active {activeWord} across Bengaluru wards, with{' '}
-            <strong style={{ color: '#172B4D' }}>{awaitingReviewCount}</strong> citizen {reviewWord}{' '}
+            <strong style={{ color: '#0F172A' }}>{awaitingReviewCount}</strong> citizen {reviewWord}{' '}
             awaiting verification.
           </p>
         </div>
@@ -127,7 +127,7 @@ export function CommandOverviewView({
             className="fg-btn fg-btn-secondary"
             onClick={() => onNavigate('live_map')}
           >
-            <MapIcon size={15} color="#2563EB" /> Live Map
+            <MapIcon size={15} color="#0066E8" /> Live Map
           </button>
           <button
             type="button"
@@ -193,7 +193,7 @@ export function CommandOverviewView({
           </div>
         </div>
 
-        <div className="fg-kpi-card" style={{ borderTop: '3px solid #2563EB' }}>
+        <div className="fg-kpi-card" style={{ borderTop: '3px solid #0066E8' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="fg-kpi-label">Active Deployments</span>
             <span
@@ -202,7 +202,7 @@ export function CommandOverviewView({
                 height: 32,
                 borderRadius: 9,
                 background: '#EFF6FF',
-                color: '#2563EB',
+                color: '#0066E8',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -217,7 +217,7 @@ export function CommandOverviewView({
           </div>
         </div>
 
-        <div className="fg-kpi-card" style={{ borderTop: '3px solid #16A34A' }}>
+        <div className="fg-kpi-card" style={{ borderTop: '3px solid #059669' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="fg-kpi-label">Resolved</span>
             <span
@@ -225,8 +225,8 @@ export function CommandOverviewView({
                 width: 32,
                 height: 32,
                 borderRadius: 9,
-                background: '#F0FDF4',
-                color: '#16A34A',
+                background: '#ECFDF5',
+                color: '#059669',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -247,7 +247,7 @@ export function CommandOverviewView({
         <div className="fg-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#172B4D' }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#0F172A' }}>
                 Active Incident Map
               </h2>
               <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>
@@ -283,7 +283,7 @@ export function CommandOverviewView({
         <div className="fg-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingBottom: 10, borderBottom: '1px solid #E2E8F0' }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#172B4D' }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#0F172A' }}>
                 Priority Queue
               </h2>
               <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>
@@ -329,7 +329,7 @@ export function CommandOverviewView({
                       <ChevronRight size={15} color="#64748B" />
                     </div>
 
-                    <div style={{ fontSize: 14, fontWeight: 700, color: '#172B4D', lineHeight: 1.35, paddingLeft: 27 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: '#0F172A', lineHeight: 1.35, paddingLeft: 27 }}>
                       {inc.wardName.split('/')[0].trim()} — {inc.title}
                     </div>
 
@@ -350,8 +350,8 @@ export function CommandOverviewView({
         <div className="fg-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Activity size={16} color="#2563EB" />
-              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#172B4D' }}>
+              <Activity size={16} color="#0066E8" />
+              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#0F172A' }}>
                 Operations Log
               </h2>
             </div>
@@ -375,7 +375,7 @@ export function CommandOverviewView({
                   onClick={() => onOpenIncidentDetail(ev.incidentId)}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-                    <strong style={{ color: '#172B4D' }}>{ev.title}</strong>
+                    <strong style={{ color: '#0F172A' }}>{ev.title}</strong>
                     <span style={{ color: '#64748B' }}>{formatRelativeTime(ev.timestamp)}</span>
                   </div>
                   <div style={{ fontSize: 12.5, color: '#64748B' }}>
@@ -391,7 +391,7 @@ export function CommandOverviewView({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Truck size={16} color="#0D9488" />
-              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#172B4D' }}>
+              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#0F172A' }}>
                 Field Readiness
               </h2>
             </div>
@@ -408,13 +408,13 @@ export function CommandOverviewView({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div className="fg-well">
               <div style={{ fontSize: 12, color: '#64748B', fontWeight: 600 }}>Available Units</div>
-              <div className="fg-mono" style={{ fontSize: 22, fontWeight: 800, color: '#16A34A', marginTop: 2 }}>
+              <div className="fg-mono" style={{ fontSize: 22, fontWeight: 800, color: '#059669', marginTop: 2 }}>
                 {availableUnitsCount} / {teams.length}
               </div>
             </div>
             <div className="fg-well">
               <div style={{ fontSize: 12, color: '#64748B', fontWeight: 600 }}>Assigned Cases</div>
-              <div className="fg-mono" style={{ fontSize: 22, fontWeight: 800, color: '#2563EB', marginTop: 2 }}>
+              <div className="fg-mono" style={{ fontSize: 22, fontWeight: 800, color: '#0066E8', marginTop: 2 }}>
                 {teamsAssignedCount}
               </div>
             </div>

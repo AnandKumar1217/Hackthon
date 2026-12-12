@@ -3,8 +3,8 @@ import {
   buildGoogleMapsAlternateUrl,
   computeFloodBypassWaypoints,
   filterLocalSuggestions,
-} from '../../citizen-app/src/utils/routeNavigation';
-import { distanceMeters } from '../../citizen-app/src/utils/mapFocus';
+} from '../../../apps/citizen-app/src/utils/routeNavigation';
+import { distanceMeters } from '../../../apps/citizen-app/src/utils/mapFocus';
 
 describe('routeNavigation 3+ letter search, flood bypass, and Google Maps handoff', () => {
   it('returns suggestions only once the query reaches 3+ characters', () => {

@@ -161,7 +161,7 @@ export function HomeScreen({
                 }));
               }
             })
-            .catch(() => { });
+            .catch(() => {});
         }
       }
     }
@@ -257,7 +257,7 @@ export function HomeScreen({
     setGpsRequesting(true);
     const res = await requestRealDeviceLocation(store.wards);
     setGpsRequesting(false);
-    if (!res.ok) {
+    if (res.ok !== true) {
       setGpsError(res.message);
       setGpsNeedSettings(res.reason === 'denied' && res.canAskAgain === false);
       return;
@@ -670,11 +670,11 @@ export function HomeScreen({
           userLocation={
             deviceCoords
               ? {
-                lat: deviceCoords.lat,
-                lng: deviceCoords.lng,
-                label: customAreaLabel || undefined,
-                accuracyMeters: gpsAccuracy,
-              }
+                  lat: deviceCoords.lat,
+                  lng: deviceCoords.lng,
+                  label: customAreaLabel || undefined,
+                  accuracyMeters: gpsAccuracy,
+                }
               : null
           }
           focusWard={homeWard}

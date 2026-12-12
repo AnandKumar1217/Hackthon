@@ -358,7 +358,7 @@ export function ProfileSettingsScreen({
     setGpsUpdating(true);
     const res = await requestRealDeviceLocation(store.wards);
     setGpsUpdating(false);
-    if (!res.ok) {
+    if (res.ok !== true) {
       setNotice({ text: res.message, isError: true });
       return;
     }

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Platform, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, SafeAreaView, StatusBar as RNStatusBar, StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import type { IncidentCategory, LanguageCode, Report } from '@floodguard/shared';
 import type { SeverityLevel } from '@floodguard/design-system';
@@ -7,6 +7,12 @@ import { citizenClient } from './src/services/client';
 import { useCitizenStore } from './src/hooks/useCitizenStore';
 import { TRANSLATIONS } from './src/i18n/translations';
 import { BottomTabBar, type CitizenTab } from './src/components/CitizenUI';
+import { useAndroidBackHandler } from './src/utils/androidBack';
+import {
+  type ActiveCitizenLocation,
+  hasSilentLocationPermission,
+  requestRealDeviceLocation,
+} from './src/utils/deviceLocation';
 import { AuthScreen, OnboardingScreen, SplashScreen } from './src/screens/PreAuthScreens';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { FloodMapScreen } from './src/screens/FloodMapScreen';
@@ -55,6 +61,7 @@ export default function App() {
   const [secondary, setSecondary] = useState<SecondaryView>(null);
   const [language, setLanguage] = useState<LanguageCode>('en');
   const [locationAllowed, setLocationAllowed] = useState<boolean>(true);
+  const [activeLocation, setActiveLocation] = useState<ActiveCitizenLocation | null>(null);
   const [selectedMapIncidentId, setSelectedMapIncidentId] = useState<string | undefined>(undefined);
   const [reportDraft, setReportDraft] = useState<CitizenReportDraft>({
     category: 'road_waterlogging',
@@ -90,6 +97,66 @@ export default function App() {
     }
   }, [store.incidents, selectedMapIncidentId]);
 
+  const handleUpdateLocation = (loc: ActiveCitizenLocation) => {
+    setActiveLocation(loc);
+    setLocationAllowed(true);
+    setReportDraft((prev) => ({
+      ...prev,
+      wardId: loc.wardId ?? prev.wardId,
+      addressLabel: loc.label || prev.addressLabel,
+      pin: {
+        ...prev.pin,
+        lat: loc.lat,
+        lng: loc.lng,
+      },
+      gpsAccuracyMeters: loc.accuracyMeters ?? prev.gpsAccuracyMeters,
+    }));
+  };
+
+  useEffect(() => {
+    if (stage !== 'main') return;
+    let active = true;
+
+    const syncRealLocationOnOpenOrResume = async () => {
+      const granted = await hasSilentLocationPermission();
+      if (!granted || !active) return;
+      const res = await requestRealDeviceLocation(citizenClient.getSnapshot().wards);
+      if (!active || res.ok !== true) return;
+      handleUpdateLocation({
+        label: res.areaLabel,
+        wardId: res.matchedWard?.id,
+        lat: res.lat,
+        lng: res.lng,
+        accuracyMeters: res.accuracyMeters,
+        source: 'gps',
+        updatedAt: new Date().toISOString(),
+      });
+    };
+
+    void syncRealLocationOnOpenOrResume();
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncRealLocationOnOpenOrResume();
+        if (citizenClient.mode === 'api' && citizenClient.isAuthenticated()) {
+          void citizenClient.refresh?.();
+        }
+      }
+    });
+
+    const timer = setInterval(() => {
+      if (citizenClient.mode === 'api' && citizenClient.isAuthenticated()) {
+        void citizenClient.refresh?.();
+      }
+    }, 15000);
+
+    return () => {
+      active = false;
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [stage]);
+
   useEffect(() => {
     return citizenClient.onSessionExpired(() => {
       setSecondary(null);
@@ -97,10 +164,43 @@ export default function App() {
     });
   }, []);
 
+  const exitArmedUntilRef = useRef<number>(0);
+  useAndroidBackHandler(() => {
+    if (stage === 'auth') {
+      setStage('onboarding');
+      return true;
+    }
+    if (stage === 'onboarding' || stage === 'splash') {
+      return true;
+    }
+    if (secondary) {
+      if (secondary.type === 'alternate_route') {
+        setSecondary(null);
+        setActiveTab('map');
+        return true;
+      }
+      setSecondary(null);
+      return true;
+    }
+    if (activeTab !== 'home') {
+      setActiveTab('home');
+      return true;
+    }
+    const now = Date.now();
+    if (now < exitArmedUntilRef.current) {
+      return false;
+    }
+    exitArmedUntilRef.current = now + 2000;
+    if (Platform.OS === 'android') {
+      ToastAndroid.show('Press back again to exit FLOODGUARD', ToastAndroid.SHORT);
+    }
+    return true;
+  });
+
   const handleLanguageChange = (lang: LanguageCode) => {
     setLanguage(lang);
     if (citizenClient.isAuthenticated()) {
-      void citizenClient.updateCurrentCitizen({ preferredLanguage: lang }).catch(() => {});
+      void citizenClient.updateCurrentCitizen({ preferredLanguage: lang }).catch(() => { });
     }
   };
 
@@ -157,6 +257,7 @@ export default function App() {
       return (
         <AlternateRouteScreen
           store={store}
+          activeLocation={activeLocation}
           onBack={() => {
             setSecondary(null);
             setActiveTab('map');
@@ -170,6 +271,8 @@ export default function App() {
         <HomeScreen
           store={store}
           language={language}
+          activeLocation={activeLocation}
+          onUpdateLocation={handleUpdateLocation}
           onOpenReportFlow={() => setActiveTab('report')}
           onOpenMap={() => setActiveTab('map')}
           onOpenAlternateRoute={() => setSecondary({ type: 'alternate_route' })}
@@ -188,6 +291,8 @@ export default function App() {
         <FloodMapScreen
           store={store}
           language={language}
+          activeLocation={activeLocation}
+          onUpdateLocation={handleUpdateLocation}
           selectedIncidentId={selectedMapIncidentId}
           onSelectIncident={setSelectedMapIncidentId}
           onOpenAlternateRoute={() => setSecondary({ type: 'alternate_route' })}
@@ -258,7 +363,7 @@ export default function App() {
     <View style={styles.outerViewport}>
       <View style={styles.mobileFrame}>
         <SafeAreaView style={styles.safeArea}>
-          <StatusBar style={stage === 'splash' ? 'light' : 'dark'} />
+          <StatusBar style="dark" />
           {stage === 'splash' && (
             <SplashScreen
               onFinish={() =>
@@ -283,7 +388,8 @@ export default function App() {
           {stage === 'auth' && (
             <AuthScreen
               language={language}
-              onAuthenticated={() => {
+              onAuthenticated={(loc) => {
+                if (loc) handleUpdateLocation(loc);
                 setStage('main');
               }}
             />
@@ -347,15 +453,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...(Platform.OS === 'web'
       ? {
-          borderRadius: 28,
-          borderWidth: 1,
-          borderColor: 'rgba(148, 163, 184, 0.25)',
-        }
+        borderRadius: 28,
+        borderWidth: 1,
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+      }
       : {}),
   },
   safeArea: {
     flex: 1,
     backgroundColor: '#F4F7FB',
+    paddingTop: Platform.OS === 'android' ? Math.max(RNStatusBar.currentHeight ?? 28, 24) : 0,
   },
   errorBanner: {
     backgroundColor: '#FEF2F2',

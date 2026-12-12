@@ -18,7 +18,7 @@ import { getSeverityMeta, type IncidentStatus, type SeverityLevel } from '@flood
 export function BrandLogo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <rect width="40" height="40" rx="10" fill="#2563EB" />
+      <rect width="40" height="40" rx="10" fill="#0066E8" />
       <path
         d="M20 7.5L30.5 12.2V20.4C30.5 26.8 26 32.3 20 34C14 32.3 9.5 26.8 9.5 20.4V12.2L20 7.5Z"
         stroke="#FFFFFF"
@@ -71,12 +71,12 @@ const LIGHT_STATUS_MAP: Record<
   IncidentStatus,
   { label: string; bg: string; text: string; border: string }
 > = {
-  unverified: { label: 'Reported', bg: '#FFFBEB', text: '#D97706', border: '#FDE68A' },
+  unverified: { label: 'Reported', bg: '#FFFBEB', text: '#B45309', border: '#FDE68A' },
   acknowledged: { label: 'Under Review', bg: '#F0FDFA', text: '#0D9488', border: '#99F6E4' },
-  verified: { label: 'Verified', bg: '#EFF6FF', text: '#2563EB', border: '#BFDBFE' },
-  assigned: { label: 'Team Assigned', bg: '#EEF2FF', text: '#4338CA', border: '#C7D2FE' },
+  verified: { label: 'Verified', bg: '#EFF6FF', text: '#0066E8', border: '#BFDBFE' },
+  assigned: { label: 'Assigned', bg: '#EEF2FF', text: '#4338CA', border: '#C7D2FE' },
   in_progress: { label: 'In Progress', bg: '#FFF7ED', text: '#EA580C', border: '#FED7AA' },
-  resolved: { label: 'Resolved', bg: '#F0FDF4', text: '#16A34A', border: '#BBF7D0' },
+  resolved: { label: 'Resolved', bg: '#ECFDF5', text: '#059669', border: '#A7F3D0' },
   rejected: { label: 'Rejected', bg: '#FEF2F2', text: '#DC2626', border: '#FECACA' },
   closed: { label: 'Closed', bg: '#F1F5F9', text: '#64748B', border: '#CBD5E1' },
 };

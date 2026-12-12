@@ -192,7 +192,7 @@ export function ReportFloodingScreen({
     setRefreshingGps(true);
     try {
       const res = await requestRealDeviceLocation(store.wards);
-      if (!res.ok) {
+      if (res.ok !== true) {
         if (!silent) setError(res.message);
         return;
       }
@@ -290,7 +290,7 @@ export function ReportFloodingScreen({
     }
 
     const res = await launchNativeLiveCamera();
-    if (!res.ok) {
+    if (res.ok !== true) {
       if (!res.canceled) {
         setError(res.message);
       }

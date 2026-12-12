@@ -19,6 +19,11 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { LanguageCode, Ward } from '@floodguard/shared';
 import { citizenClient } from '../services/client';
 import {
+  type ActiveCitizenLocation,
+  openDeviceLocationSettings,
+  requestRealDeviceLocation,
+} from '../utils/deviceLocation';
+import {
   BottomWaveDecoration,
   CITIZEN_PALETTE,
   FloodGuardHeader,
@@ -39,15 +44,8 @@ const HERO_ONBOARD_TRACK = require('../../assets/ui/hero_onboard_track.png');
 const HERO_WELCOME = require('../../assets/ui/hero_welcome.png');
 
 /* ============================================================================
- * C01 — Animated Splash Screen
+ * C01 — Clean Animated Splash Screen
  * ========================================================================== */
-const RAIN_STREAKS = [
-  { left: '14%', top: '12%', delay: 0, distance: 120 },
-  { left: '29%', top: '6%', delay: 320, distance: 145 },
-  { left: '72%', top: '10%', delay: 180, distance: 130 },
-  { left: '84%', top: '18%', delay: 520, distance: 115 },
-];
-
 export function SplashScreen({ onFinish }: { onFinish: () => void }) {
   const useNative = Platform.OS !== 'web';
   const finishedRef = useRef(false);
@@ -55,36 +53,22 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
   onFinishRef.current = onFinish;
 
   const rootOpacity = useRef(new Animated.Value(0)).current;
-  const shieldScale = useRef(new Animated.Value(0.62)).current;
-  const shieldTranslateY = useRef(new Animated.Value(28)).current;
-  const shieldFloat = useRef(new Animated.Value(0)).current;
-  const shimmerX = useRef(new Animated.Value(-160)).current;
-
-  const ripple1Scale = useRef(new Animated.Value(0.76)).current;
-  const ripple1Opacity = useRef(new Animated.Value(0.6)).current;
-  const ripple2Scale = useRef(new Animated.Value(0.76)).current;
-  const ripple2Opacity = useRef(new Animated.Value(0.45)).current;
-
+  const shieldScale = useRef(new Animated.Value(0.7)).current;
   const titleOpacity = useRef(new Animated.Value(0)).current;
-  const titleTranslateY = useRef(new Animated.Value(18)).current;
-  const taglineOpacity = useRef(new Animated.Value(0)).current;
-  const swoopScaleX = useRef(new Animated.Value(0.05)).current;
-
-  const cloudDrift = useRef(new Animated.Value(0)).current;
-  const waveBackX = useRef(new Animated.Value(0)).current;
-  const waveFrontX = useRef(new Animated.Value(-40)).current;
+  const titleTranslateY = useRef(new Animated.Value(12)).current;
+  const ringScale = useRef(new Animated.Value(0.85)).current;
+  const ringOpacity = useRef(new Animated.Value(0.45)).current;
 
   const dot1 = useRef(new Animated.Value(0.35)).current;
   const dot2 = useRef(new Animated.Value(0.35)).current;
   const dot3 = useRef(new Animated.Value(0.35)).current;
-  const rainAnims = useRef(RAIN_STREAKS.map(() => new Animated.Value(0))).current;
 
   const triggerExit = () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     Animated.timing(rootOpacity, {
       toValue: 0,
-      duration: 260,
+      duration: 240,
       useNativeDriver: useNative,
     }).start(() => onFinishRef.current());
   };
@@ -92,169 +76,67 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
   useEffect(() => {
     let mounted = true;
     const activeLoops: Animated.CompositeAnimation[] = [];
-    const rainTimers: ReturnType<typeof setTimeout>[] = [];
 
     const startAnimations = () => {
-      // 1. Entrance sequence: screen fade -> bouncy shield + staggered title & underline swoop
       Animated.sequence([
         Animated.timing(rootOpacity, {
           toValue: 1,
-          duration: 320,
+          duration: 260,
           useNativeDriver: useNative,
         }),
         Animated.parallel([
           Animated.spring(shieldScale, {
             toValue: 1,
-            tension: 52,
+            tension: 65,
             friction: 7,
             useNativeDriver: useNative,
           }),
-          Animated.timing(shieldTranslateY, {
-            toValue: 0,
-            duration: 520,
+          Animated.timing(titleOpacity, {
+            toValue: 1,
+            duration: 360,
             useNativeDriver: useNative,
           }),
-          Animated.sequence([
-            Animated.delay(140),
-            Animated.parallel([
-              Animated.timing(titleOpacity, {
-                toValue: 1,
-                duration: 420,
-                useNativeDriver: useNative,
-              }),
-              Animated.timing(titleTranslateY, {
-                toValue: 0,
-                duration: 420,
-                useNativeDriver: useNative,
-              }),
-            ]),
-          ]),
-          Animated.sequence([
-            Animated.delay(280),
-            Animated.parallel([
-              Animated.timing(taglineOpacity, {
-                toValue: 1,
-                duration: 380,
-                useNativeDriver: useNative,
-              }),
-              Animated.timing(swoopScaleX, {
-                toValue: 1,
-                duration: 460,
-                useNativeDriver: useNative,
-              }),
-            ]),
-          ]),
+          Animated.timing(titleTranslateY, {
+            toValue: 0,
+            duration: 360,
+            useNativeDriver: useNative,
+          }),
         ]),
       ]).start();
 
-      // 2. Gentle continuous floating motion on the shield emblem
-      const floatLoop = Animated.loop(
+      const ringLoop = Animated.loop(
         Animated.sequence([
-          Animated.timing(shieldFloat, { toValue: -6, duration: 1300, useNativeDriver: useNative }),
-          Animated.timing(shieldFloat, { toValue: 4, duration: 1300, useNativeDriver: useNative }),
-        ])
+          Animated.parallel([
+            Animated.timing(ringScale, { toValue: 1.45, duration: 1500, useNativeDriver: useNative }),
+            Animated.timing(ringOpacity, { toValue: 0, duration: 1500, useNativeDriver: useNative }),
+          ]),
+          Animated.parallel([
+            Animated.timing(ringScale, { toValue: 0.85, duration: 0, useNativeDriver: useNative }),
+            Animated.timing(ringOpacity, { toValue: 0.45, duration: 0, useNativeDriver: useNative }),
+          ]),
+        ]),
       );
-      floatLoop.start();
-      activeLoops.push(floatLoop);
+      ringLoop.start();
+      activeLoops.push(ringLoop);
 
-      // 3. Glass shimmer pass across emblem
-      const shimmerLoop = Animated.loop(
-        Animated.sequence([
-          Animated.delay(350),
-          Animated.timing(shimmerX, { toValue: 180, duration: 950, useNativeDriver: useNative }),
-          Animated.timing(shimmerX, { toValue: -160, duration: 0, useNativeDriver: useNative }),
-          Animated.delay(900),
-        ])
-      );
-      shimmerLoop.start();
-      activeLoops.push(shimmerLoop);
-
-      // 4. Dual expanding sonar water ripples behind shield
-      const createRippleLoop = (
-        scaleVal: Animated.Value,
-        opacityVal: Animated.Value,
-        initialDelay: number
-      ) =>
-        Animated.loop(
-          Animated.sequence([
-            Animated.delay(initialDelay),
-            Animated.parallel([
-              Animated.timing(scaleVal, { toValue: 1.56, duration: 1900, useNativeDriver: useNative }),
-              Animated.timing(opacityVal, { toValue: 0, duration: 1900, useNativeDriver: useNative }),
-            ]),
-            Animated.parallel([
-              Animated.timing(scaleVal, { toValue: 0.76, duration: 0, useNativeDriver: useNative }),
-              Animated.timing(opacityVal, { toValue: 0.55, duration: 0, useNativeDriver: useNative }),
-            ]),
-          ])
-        );
-
-      const r1 = createRippleLoop(ripple1Scale, ripple1Opacity, 0);
-      const r2 = createRippleLoop(ripple2Scale, ripple2Opacity, 950);
-      r1.start();
-      r2.start();
-      activeLoops.push(r1, r2);
-
-      // 5. Drifting clouds + dual parallax bottom water waves
-      const cloudLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(cloudDrift, { toValue: 18, duration: 2600, useNativeDriver: useNative }),
-          Animated.timing(cloudDrift, { toValue: -12, duration: 2600, useNativeDriver: useNative }),
-        ])
-      );
-      const backWaveLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(waveBackX, { toValue: -42, duration: 2400, useNativeDriver: useNative }),
-          Animated.timing(waveBackX, { toValue: 0, duration: 2400, useNativeDriver: useNative }),
-        ])
-      );
-      const frontWaveLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(waveFrontX, { toValue: 0, duration: 2000, useNativeDriver: useNative }),
-          Animated.timing(waveFrontX, { toValue: -40, duration: 2000, useNativeDriver: useNative }),
-        ])
-      );
-      cloudLoop.start();
-      backWaveLoop.start();
-      frontWaveLoop.start();
-      activeLoops.push(cloudLoop, backWaveLoop, frontWaveLoop);
-
-      // 6. Staggered 3-dot pulse indicator
       const pulseDots = Animated.loop(
-        Animated.stagger(180, [
+        Animated.stagger(160, [
           Animated.sequence([
-            Animated.timing(dot1, { toValue: 1, duration: 320, useNativeDriver: useNative }),
-            Animated.timing(dot1, { toValue: 0.35, duration: 320, useNativeDriver: useNative }),
+            Animated.timing(dot1, { toValue: 1, duration: 300, useNativeDriver: useNative }),
+            Animated.timing(dot1, { toValue: 0.3, duration: 300, useNativeDriver: useNative }),
           ]),
           Animated.sequence([
-            Animated.timing(dot2, { toValue: 1, duration: 320, useNativeDriver: useNative }),
-            Animated.timing(dot2, { toValue: 0.35, duration: 320, useNativeDriver: useNative }),
+            Animated.timing(dot2, { toValue: 1, duration: 300, useNativeDriver: useNative }),
+            Animated.timing(dot2, { toValue: 0.3, duration: 300, useNativeDriver: useNative }),
           ]),
           Animated.sequence([
-            Animated.timing(dot3, { toValue: 1, duration: 320, useNativeDriver: useNative }),
-            Animated.timing(dot3, { toValue: 0.35, duration: 320, useNativeDriver: useNative }),
+            Animated.timing(dot3, { toValue: 1, duration: 300, useNativeDriver: useNative }),
+            Animated.timing(dot3, { toValue: 0.3, duration: 300, useNativeDriver: useNative }),
           ]),
-        ])
+        ]),
       );
       pulseDots.start();
       activeLoops.push(pulseDots);
-
-      // 7. Ambient falling monsoon droplets in sky
-      rainAnims.forEach((anim, idx) => {
-        const t = setTimeout(() => {
-          if (!mounted) return;
-          const rainLoop = Animated.loop(
-            Animated.sequence([
-              Animated.timing(anim, { toValue: 1, duration: 1250, useNativeDriver: useNative }),
-              Animated.timing(anim, { toValue: 0, duration: 0, useNativeDriver: useNative }),
-              Animated.delay(350),
-            ])
-          );
-          rainLoop.start();
-          activeLoops.push(rainLoop);
-        }, RAIN_STREAKS[idx].delay);
-        rainTimers.push(t);
-      });
     };
 
     AccessibilityInfo.isReduceMotionEnabled()
@@ -263,27 +145,22 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
         if (reduce) {
           rootOpacity.setValue(1);
           shieldScale.setValue(1);
-          shieldTranslateY.setValue(0);
           titleOpacity.setValue(1);
           titleTranslateY.setValue(0);
-          taglineOpacity.setValue(1);
-          swoopScaleX.setValue(1);
+          ringOpacity.setValue(0);
           dot1.setValue(1);
-          dot2.setValue(0.7);
-          dot3.setValue(0.4);
+          dot2.setValue(0.65);
+          dot3.setValue(0.35);
           return;
         }
         startAnimations();
       })
-      .catch(() => {
-        startAnimations();
-      });
+      .catch(() => startAnimations());
 
-    const autoTimer = setTimeout(triggerExit, 2900);
+    const autoTimer = setTimeout(triggerExit, 2200);
     return () => {
       mounted = false;
       clearTimeout(autoTimer);
-      rainTimers.forEach(clearTimeout);
       activeLoops.forEach((loop) => loop.stop());
     };
   }, []);
@@ -297,7 +174,6 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
       accessibilityLabel="FLOODGUARD Bengaluru Splash Screen. Tap anywhere to continue."
     >
       <Animated.View style={[styles.splashFrame, { opacity: rootOpacity }]}>
-        {/* Sky-to-horizon gradient backdrop */}
         <Svg
           width="100%"
           height="100%"
@@ -307,106 +183,25 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
         >
           <Defs>
             <LinearGradient id="splashSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#35A4F4" />
-              <Stop offset="48%" stopColor="#8FD2FE" />
-              <Stop offset="100%" stopColor="#E1F2FF" />
+              <Stop offset="0%" stopColor="#EFF6FF" />
+              <Stop offset="55%" stopColor="#F8FAFC" />
+              <Stop offset="100%" stopColor="#E0F2FE" />
             </LinearGradient>
           </Defs>
           <Rect x="0" y="0" width="100" height="100" fill="url(#splashSkyGrad)" />
         </Svg>
 
-        {/* Subtle drifting sky clouds */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.splashCloudLeft,
-            { transform: [{ translateX: cloudDrift }] },
-          ]}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.splashCloudRight,
-            { transform: [{ translateX: Animated.multiply(cloudDrift, -0.8) }] },
-          ]}
-        />
-
-        {/* Ambient monsoon droplets */}
-        {RAIN_STREAKS.map((drop, idx) => {
-          const translateY = rainAnims[idx].interpolate({
-            inputRange: [0, 1],
-            outputRange: [0, drop.distance],
-          });
-          const opacity = rainAnims[idx].interpolate({
-            inputRange: [0, 0.25, 0.8, 1],
-            outputRange: [0, 0.55, 0.4, 0],
-          });
-          return (
-            <Animated.View
-              key={idx}
-              pointerEvents="none"
-              style={[
-                styles.splashRainDrop,
-                {
-                  left: drop.left as any,
-                  top: drop.top as any,
-                  opacity,
-                  transform: [{ translateY }],
-                },
-              ]}
-            />
-          );
-        })}
-
-        {/* Center Hero: Pulse Rings + Animated Shield Emblem + Wordmark */}
         <View style={styles.splashCenter}>
           <View style={styles.splashEmblemStage}>
             <Animated.View
               pointerEvents="none"
               style={[
                 styles.splashRippleRing,
-                {
-                  opacity: ripple1Opacity,
-                  transform: [{ scale: ripple1Scale }],
-                },
+                { opacity: ringOpacity, transform: [{ scale: ringScale }] },
               ]}
             />
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.splashRippleRing,
-                {
-                  borderColor: 'rgba(14, 165, 233, 0.55)',
-                  opacity: ripple2Opacity,
-                  transform: [{ scale: ripple2Scale }],
-                },
-              ]}
-            />
-
-            <Animated.View
-              style={[
-                styles.splashShieldFrame,
-                {
-                  transform: [
-                    { translateY: shieldTranslateY },
-                    { translateY: shieldFloat },
-                    { scale: shieldScale },
-                  ],
-                },
-              ]}
-            >
-              <Image
-                source={SHIELD_LOGO}
-                style={styles.splashShieldImage}
-                resizeMode="cover"
-              />
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.splashShimmerBar,
-                  { transform: [{ translateX: shimmerX }, { rotate: '22deg' }] },
-                ]}
-              />
+            <Animated.View style={[styles.splashShieldFrame, { transform: [{ scale: shieldScale }] }]}>
+              <Image source={SHIELD_LOGO} style={styles.splashShieldImage} resizeMode="cover" />
             </Animated.View>
           </View>
 
@@ -415,57 +210,21 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
               alignItems: 'center',
               opacity: titleOpacity,
               transform: [{ translateY: titleTranslateY }],
-              marginTop: 22,
+              marginTop: 14,
             }}
           >
             <Text style={styles.splashWordmark}>
-              <Text style={{ color: '#0B2C66' }}>FLOOD</Text>
-              <Text style={{ color: '#0099B8' }}>GUARD</Text>
+              <Text style={{ color: '#0F172A' }}>FLOOD</Text>
+              <Text style={{ color: '#0066E8' }}>GUARD</Text>
             </Text>
+            <Text style={styles.splashTagline}>Bengaluru Urban Flood Response</Text>
           </Animated.View>
 
-          <Animated.View style={{ alignItems: 'center', opacity: taglineOpacity, marginTop: 6 }}>
-            <Text style={styles.splashTagline}>Together for a Safer Bengaluru</Text>
-            <Animated.View
-              style={[
-                styles.splashUnderlineSwoop,
-                { transform: [{ scaleX: swoopScaleX }] },
-              ]}
-            />
-            <View style={styles.splashDotsRow}>
-              <Animated.View style={[styles.splashDot, { opacity: dot1 }]} />
-              <Animated.View style={[styles.splashDot, { opacity: dot2 }]} />
-              <Animated.View style={[styles.splashDot, { opacity: dot3 }]} />
-            </View>
-            <Text style={styles.splashSkipHint}>Tap anywhere to continue</Text>
-          </Animated.View>
-        </View>
-
-        {/* Animated Parallax Ocean Waves at Bottom */}
-        <View style={styles.splashWavesWrap} pointerEvents="none">
-          <Animated.View style={[styles.splashWaveLayer, { transform: [{ translateX: waveBackX }] }]}>
-            <Svg width="125%" height={116} viewBox="0 0 500 116" preserveAspectRatio="none">
-              <Path
-                d="M0 34 Q 85 4, 175 34 T 350 32 T 500 28 L 500 116 L 0 116 Z"
-                fill="rgba(56, 189, 248, 0.55)"
-              />
-            </Svg>
-          </Animated.View>
-          <Animated.View style={[styles.splashWaveLayer, { transform: [{ translateX: waveFrontX }] }]}>
-            <Svg width="125%" height={92} viewBox="0 0 500 92" preserveAspectRatio="none">
-              <Defs>
-                <LinearGradient id="splashFrontWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <Stop offset="0%" stopColor="#0284C7" />
-                  <Stop offset="55%" stopColor="#006CE6" />
-                  <Stop offset="100%" stopColor="#004BB5" />
-                </LinearGradient>
-              </Defs>
-              <Path
-                d="M0 24 Q 90 52, 185 22 T 370 26 T 500 20 L 500 92 L 0 92 Z"
-                fill="url(#splashFrontWave)"
-              />
-            </Svg>
-          </Animated.View>
+          <View style={[styles.splashDotsRow, { marginTop: 28 }]}>
+            <Animated.View style={[styles.splashDot, { opacity: dot1 }]} />
+            <Animated.View style={[styles.splashDot, { opacity: dot2 }]} />
+            <Animated.View style={[styles.splashDot, { opacity: dot3 }]} />
+          </View>
         </View>
       </Animated.View>
     </TouchableOpacity>
@@ -473,29 +232,39 @@ export function SplashScreen({ onFinish }: { onFinish: () => void }) {
 }
 
 /* ============================================================================
- * C02 (Language Selection) + C03.1 / C03.2 / C03.3 (Onboarding Slides)
+ * C02 (Language Selection) + C03 (Clean Icon-Based Onboarding Slides)
  * ========================================================================== */
-const ONBOARDING_SLIDES = [
+const ONBOARDING_SLIDES: Array<{
+  key: string;
+  hero: any;
+  tint: string;
+  titlePrefix: string;
+  titleAccent: string;
+  body: string;
+}> = [
   {
     key: 'map',
     hero: HERO_ONBOARD_MAP,
-    titlePrefix: 'See flooding\n',
+    tint: '#0066E8',
+    titlePrefix: 'Live flood map ',
     titleAccent: 'near you',
-    body: 'Check reported flooding and\nroad advisories.',
+    body: 'See active waterlogging, road advisories, and safer alternate routes in real time.',
   },
   {
     key: 'report',
     hero: HERO_ONBOARD_REPORT,
-    titlePrefix: 'Report\n',
-    titleAccent: 'waterlogging',
-    body: 'Share where it happened and what you saw.',
+    tint: '#0D9488',
+    titlePrefix: 'Report with ',
+    titleAccent: 'live camera',
+    body: 'Snap a live photo with automatic GPS & timestamp and send straight to Authority.',
   },
   {
     key: 'track',
     hero: HERO_ONBOARD_TRACK,
-    titlePrefix: 'Track your ',
-    titleAccent: 'report',
-    body: 'See when it is reviewed and\nfollow response updates.',
+    tint: '#059669',
+    titlePrefix: 'Track every ',
+    titleAccent: 'update live',
+    body: 'Follow your report from submission to verification, team assignment, and resolution.',
   },
 ];
 
@@ -521,45 +290,45 @@ export function OnboardingScreen({
   if (phase === 'language') {
     return (
       <SkyBackdrop showWave>
-        <ScrollView contentContainerStyle={styles.entryScroll}>
-          <View style={styles.entryHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <FloodGuardLogo size={36} />
-              <FloodGuardWordmark fontSize={20} />
-            </View>
+        <ScrollView contentContainerStyle={styles.cleanCenteredScroll}>
+          <View style={styles.cleanHeaderCenter}>
+            <FloodGuardLogo size={44} />
+            <Text style={styles.twoToneTitle}>
+              Choose your <Text style={{ color: CITIZEN_PALETTE.blue }}>language</Text>
+            </Text>
           </View>
 
-          <Image source={HERO_LANGUAGE} style={styles.heroIllustrationLang} resizeMode="cover" />
+          <Image
+            source={HERO_LANGUAGE}
+            style={[styles.heroIllustrationLang, { borderRadius: 20 }]}
+            resizeMode="cover"
+          />
 
-          <View style={styles.entryBody}>
-            <Text style={styles.twoToneTitle}>
-              Choose your <Text style={{ color: CITIZEN_PALETTE.teal }}>language</Text>
-            </Text>
+          <View style={{ gap: 10, width: '100%' }}>
+            {LANGUAGES.map((item) => {
+              const selected = language === item.code;
+              return (
+                <TouchableOpacity
+                  key={item.code}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Select ${item.label} language`}
+                  accessibilityState={{ selected }}
+                  onPress={() => onChangeLanguage(item.code)}
+                  activeOpacity={0.82}
+                  style={[styles.langPill, selected && styles.langPillActive]}
+                >
+                  <Text style={[styles.langPillText, selected && { color: CITIZEN_PALETTE.blue }]}>
+                    {item.label}
+                  </Text>
+                  <View style={[styles.radioOuter, selected && styles.radioOuterActive]}>
+                    {selected && <View style={styles.radioInner} />}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-            <View style={{ gap: 10, marginTop: 14, marginBottom: 18 }}>
-              {LANGUAGES.map((item) => {
-                const selected = language === item.code;
-                return (
-                  <TouchableOpacity
-                    key={item.code}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`Select ${item.label} language`}
-                    accessibilityState={{ selected }}
-                    onPress={() => onChangeLanguage(item.code)}
-                    activeOpacity={0.8}
-                    style={[styles.langPill, selected && styles.langPillActive]}
-                  >
-                    <Text style={[styles.langPillText, selected && { color: CITIZEN_PALETTE.navy }]}>
-                      {item.label}
-                    </Text>
-                    <View style={[styles.radioOuter, selected && styles.radioOuterActive]}>
-                      {selected && <View style={styles.radioInner} />}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
+          <View style={{ width: '100%', marginTop: 8 }}>
             <GradientButton
               title="Continue"
               showArrow={false}
@@ -576,10 +345,10 @@ export function OnboardingScreen({
 
   return (
     <SkyBackdrop showWave>
-      <ScrollView contentContainerStyle={styles.entryScroll}>
-        <View style={styles.entryHeader}>
+      <ScrollView contentContainerStyle={styles.cleanCenteredScroll}>
+        <View style={styles.onboardTopRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <FloodGuardLogo size={34} />
+            <FloodGuardLogo size={32} />
             <FloodGuardWordmark fontSize={18} />
           </View>
           <TouchableOpacity
@@ -594,12 +363,16 @@ export function OnboardingScreen({
           </TouchableOpacity>
         </View>
 
-        <Image source={slide.hero} style={styles.heroIllustrationSlide} resizeMode="cover" />
+        <GlassCard style={[styles.slideCard, { paddingTop: 14 }]}>
+          <Image
+            source={slide.hero}
+            style={[styles.heroIllustrationSlide, { borderRadius: 16, height: 220 }]}
+            resizeMode="cover"
+          />
 
-        <View style={styles.slideTextBlock}>
           <Text style={styles.slideHeading}>
             {slide.titlePrefix}
-            <Text style={{ color: CITIZEN_PALETTE.teal }}>{slide.titleAccent}</Text>
+            <Text style={{ color: slide.tint }}>{slide.titleAccent}</Text>
           </Text>
           <Text style={styles.slideSubtitle}>{slide.body}</Text>
 
@@ -614,17 +387,17 @@ export function OnboardingScreen({
               />
             ))}
           </View>
+        </GlassCard>
 
-          <View style={{ width: '100%', marginTop: 18 }}>
-            <GradientButton
-              title={isLast ? 'Get Started' : 'Next'}
-              accessibilityLabel={isLast ? 'Get Started' : 'Next slide'}
-              onPress={() => {
-                if (!isLast) setSlideIdx((i) => i + 1);
-                else onDone(true);
-              }}
-            />
-          </View>
+        <View style={{ width: '100%', gap: 10 }}>
+          <GradientButton
+            title={isLast ? 'Get Started' : 'Next'}
+            showArrow={!isLast}
+            onPress={() => {
+              if (!isLast) setSlideIdx((i) => i + 1);
+              else onDone(true);
+            }}
+          />
         </View>
       </ScrollView>
     </SkyBackdrop>
@@ -778,7 +551,7 @@ export function AuthScreen({
 }: {
   language: LanguageCode;
   onChangeLanguage?: (lang: LanguageCode) => void;
-  onAuthenticated: () => void;
+  onAuthenticated: (loc?: ActiveCitizenLocation) => void;
 }) {
   const [view, setView] = useState<AuthSubView>('welcome');
   const [name, setName] = useState('Aarav Sharma');
@@ -788,7 +561,8 @@ export function AuthScreen({
   const [resetSent, setResetSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showLocPicker, setShowLocPicker] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [permBlocked, setPermBlocked] = useState(false);
 
   const handleLogin = async () => {
     setError('');
@@ -871,26 +645,35 @@ export function AuthScreen({
   if (view === 'welcome') {
     return (
       <SkyBackdrop showWave>
-        <ScrollView contentContainerStyle={styles.welcomeScroll}>
-          <Image source={HERO_WELCOME} style={styles.heroWelcomeImg} resizeMode="cover" />
-
-          <View style={styles.welcomeBody}>
-            <Text style={styles.welcomeSmall}>Welcome to</Text>
+        <ScrollView contentContainerStyle={styles.cleanCenteredScroll}>
+          <Image
+            source={HERO_WELCOME}
+            style={{
+              width: 220,
+              height: 195,
+              borderRadius: 20,
+              alignSelf: 'center',
+            }}
+            resizeMode="contain"
+          />
+          <View style={styles.cleanHeaderCenter}>
             <Text style={styles.welcomeBrand}>
               <Text style={{ color: CITIZEN_PALETTE.navy }}>FLOOD</Text>
-              <Text style={{ color: CITIZEN_PALETTE.teal }}>GUARD</Text>
+              <Text style={{ color: CITIZEN_PALETTE.blue }}>GUARD</Text>
             </Text>
-            <Text style={styles.welcomeTagline}>Together for a Safer Bengaluru</Text>
-            <View style={styles.taglineBar} />
+            <Text style={styles.cleanSub}>
+              Live flood alerts, safer routes &amp; instant reporting for Bengaluru.
+            </Text>
+          </View>
 
-            {error ? (
-              <View style={[styles.errorBox, { marginTop: 10 }]} accessibilityRole="alert">
-                <Ionicons name="alert-circle" size={16} color="#B91C1C" />
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            ) : null}
+          {error ? (
+            <View style={[styles.errorBox, { width: '100%' }]} accessibilityRole="alert">
+              <Ionicons name="alert-circle" size={16} color="#B91C1C" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
 
-            <View style={styles.welcomeBtnFrame}>
+          <View style={styles.welcomeBtnFrame}>
               <GradientButton
                 title="Log In"
                 showArrow={false}
@@ -954,65 +737,79 @@ export function AuthScreen({
                 </React.Fragment>
               ))}
             </View>
-          </View>
         </ScrollView>
       </SkyBackdrop>
     );
   }
 
-  /* -------------------- C09: Enable Location -------------------- */
+  /* -------------------- C09: Enable Location (Real Device GPS) -------------------- */
   if (view === 'enable_location') {
+    const handleAllowLocation = async () => {
+      setError('');
+      setPermBlocked(false);
+      setLoading(true);
+      try {
+        const wards = citizenClient.getSnapshot().wards;
+        const res = await requestRealDeviceLocation(wards);
+        if (res.ok !== true) {
+          setError(res.message);
+          setPermBlocked(res.reason === 'denied' && res.canAskAgain === false);
+          return;
+        }
+        const resolvedLoc: ActiveCitizenLocation = {
+          label: res.areaLabel,
+          wardId: res.matchedWard?.id,
+          lat: res.lat,
+          lng: res.lng,
+          accuracyMeters: res.accuracyMeters,
+          source: 'gps',
+          updatedAt: new Date().toISOString(),
+        };
+        if (res.matchedWard?.id && citizenClient.isAuthenticated()) {
+          await citizenClient.updateCurrentCitizen({ wardId: res.matchedWard.id }).catch(() => {});
+        }
+        onAuthenticated(resolvedLoc);
+      } catch (err: any) {
+        setError(err?.message || 'Unable to access device location.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     return (
       <SkyBackdrop showWave>
-        <FloodGuardHeader mode="bell" onPressBell={() => setShowLocPicker(true)} />
         <ScrollView contentContainerStyle={styles.formScroll}>
-          <StepProgressBar step={1} total={1} />
-          <Text style={styles.screenTitle}>Enable location</Text>
-          <Text style={styles.screenSub}>
-            Use your location to show nearby reports and place a pin when you report flooding.
+          <View style={[styles.shieldFeatureSquare, { backgroundColor: '#0066E8', alignSelf: 'center', marginTop: 18 }]}>
+            <Ionicons name="locate" size={26} color="#FFFFFF" />
+          </View>
+          <Text style={[styles.screenTitle, { textAlign: 'center' }]}>Allow Location</Text>
+          <Text style={[styles.screenSub, { textAlign: 'center', marginTop: 0 }]}>
+            FLOODGUARD uses your device GPS to show live flood alerts and waterlogging around you.
           </Text>
 
-          <View style={[styles.shieldFeatureSquare, { backgroundColor: '#1D4ED8' }]}>
-            <Ionicons name="shield-checkmark-outline" size={24} color="#FFFFFF" />
-          </View>
+          {error ? (
+            <View style={styles.errorBox} accessibilityRole="alert">
+              <Ionicons name="alert-circle" size={16} color="#B91C1C" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
 
-          <GlassCard style={{ paddingVertical: 6, paddingHorizontal: 14 }}>
-            <MenuListRow
-              icon="location-outline"
-              title="Use device location"
-              subtitle="Allow access when prompted"
-              onPress={onAuthenticated}
-            />
-            <MenuListRow
-              icon="time-outline"
-              title="Enter a location manually"
-              subtitle="Search by area or road instead"
-              isLast
-              onPress={() => setShowLocPicker(true)}
-            />
-          </GlassCard>
+          <GradientButton
+            title="Allow Device Location"
+            loading={loading}
+            onPress={() => void handleAllowLocation()}
+          />
 
-          <GradientButton title="Enable Location" onPress={onAuthenticated} />
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={() => setShowLocPicker(true)}
-            style={styles.linkBtn}
-          >
-            <Text style={styles.linkBtnText}>Choose Location Manually</Text>
-          </TouchableOpacity>
+          {permBlocked && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => void openDeviceLocationSettings()}
+              style={styles.linkBtn}
+            >
+              <Text style={styles.linkBtnText}>Open Phone Settings</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
-
-        <ChooseLocationModal
-          visible={showLocPicker}
-          onClose={() => setShowLocPicker(false)}
-          onConfirm={({ wardId }) => {
-            if (wardId && citizenClient.isAuthenticated()) {
-              void citizenClient.updateCurrentCitizen({ wardId }).catch(() => {});
-            }
-            onAuthenticated();
-          }}
-        />
       </SkyBackdrop>
     );
   }
@@ -1021,9 +818,7 @@ export function AuthScreen({
   if (view === 'verify') {
     return (
       <SkyBackdrop showWave>
-        <FloodGuardHeader mode="bell" />
         <ScrollView contentContainerStyle={styles.formScroll}>
-          <StepProgressBar step={1} total={1} />
           <Text style={styles.screenTitle}>Verify your account</Text>
           <Text style={styles.screenSub}>
             Enter the verification code sent to your email.
@@ -1072,9 +867,7 @@ export function AuthScreen({
   if (view === 'reset') {
     return (
       <SkyBackdrop showWave>
-        <FloodGuardHeader mode="bell" />
         <ScrollView contentContainerStyle={styles.formScroll}>
-          <StepProgressBar step={1} total={1} />
           <Text style={styles.screenTitle}>Reset your password</Text>
           <Text style={styles.screenSub}>
             Enter the email address linked to your account.
@@ -1123,18 +916,24 @@ export function AuthScreen({
 
   return (
     <SkyBackdrop showWave>
-      <FloodGuardHeader
-        mode="bell"
-        onPressLogo={() => setView('welcome')}
-      />
-      <ScrollView contentContainerStyle={styles.formScroll}>
-        <StepProgressBar step={1} total={1} />
-        <Text style={styles.screenTitle}>{isLogin ? 'Log In' : 'Sign Up'}</Text>
-        <Text style={styles.screenSub}>
-          {isLogin ? 'Welcome back to FLOODGUARD.' : 'Create an account to track your reports.'}
-        </Text>
+      <ScrollView contentContainerStyle={styles.cleanCenteredScroll}>
+        <View style={styles.cleanHeaderCenter}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Back to Welcome"
+            onPress={() => setView('welcome')}
+          >
+            <FloodGuardLogo size={54} />
+          </TouchableOpacity>
+          <Text style={[styles.screenTitle, { textAlign: 'center' }]}>
+            {isLogin ? 'Welcome Back' : 'Create Account'}
+          </Text>
+          <Text style={[styles.cleanSub, { marginTop: 0 }]}>
+            {isLogin ? 'Sign in to report and track flooding.' : 'Sign up to save and track your reports.'}
+          </Text>
+        </View>
 
-        <GlassCard style={{ gap: 14 }}>
+        <GlassCard style={{ gap: 14, width: '100%' }}>
           {!isLogin && (
             <View>
               <Text style={styles.inputLabel}>Full name</Text>
@@ -1165,15 +964,29 @@ export function AuthScreen({
 
           <View>
             <Text style={styles.inputLabel}>Password</Text>
-            <TextInput
-              accessibilityLabel="Password"
-              style={styles.pillInput}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              placeholder="Enter password"
-              placeholderTextColor="#7A90AC"
-            />
+            <View style={styles.passwordWrap}>
+              <TextInput
+                accessibilityLabel="Password"
+                style={[styles.pillInput, { flex: 1, borderWidth: 0, backgroundColor: 'transparent' }]}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+                placeholder="Enter password"
+                placeholderTextColor="#7A90AC"
+              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                onPress={() => setShowPassword((v) => !v)}
+                style={styles.eyeBtn}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={18}
+                  color="#64748B"
+                />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {isLogin && (
@@ -1200,11 +1013,13 @@ export function AuthScreen({
           ) : null}
         </GlassCard>
 
-        <GradientButton
-          title={isLogin ? 'Log In' : 'Create Account'}
-          loading={loading}
-          onPress={() => void (isLogin ? handleLogin() : handleRegister())}
-        />
+        <View style={{ width: '100%' }}>
+          <GradientButton
+            title={isLogin ? 'Log In' : 'Create Account'}
+            loading={loading}
+            onPress={() => void (isLogin ? handleLogin() : handleRegister())}
+          />
+        </View>
 
         <View style={{ alignItems: 'center', gap: 9 }}>
           {isLogin ? (
@@ -1689,5 +1504,61 @@ const styles = StyleSheet.create({
     color: '#B91C1C',
     fontWeight: '600',
     flex: 1,
+  },
+  cleanCenteredScroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 28,
+    gap: 18,
+  },
+  cleanHeaderCenter: {
+    alignItems: 'center',
+    gap: 10,
+    maxWidth: 320,
+  },
+  cleanSub: {
+    fontSize: 14,
+    color: CITIZEN_PALETTE.textMuted,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  onboardTopRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  slideCard: {
+    width: '100%',
+    alignItems: 'center',
+    paddingVertical: 30,
+    paddingHorizontal: 22,
+    gap: 14,
+  },
+  slideIconCircle: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  passwordWrap: {
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: CITIZEN_PALETTE.inputBg,
+    borderWidth: 1,
+    borderColor: CITIZEN_PALETTE.inputBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 6,
+  },
+  eyeBtn: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

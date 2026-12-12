@@ -4,12 +4,8 @@ dist/
 .venv/
 __pycache__/
 *.pyc
-.pytest_cache/
 .env
-.env.local
 *.db
 pgdata/
 backend/storage/
-backend/*.log
-*.log
-.DS_Store
+services/backend/storage/

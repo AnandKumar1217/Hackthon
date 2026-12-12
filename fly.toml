@@ -1,9 +1,9 @@
-# Fly.io Deployment Configuration Template (backend)
+# Fly.io Deployment Configuration Template (services/backend)
 app = "floodguard-api-blr"
 primary_region = "bom" # Mumbai (closest region to Bengaluru)
 
 [build]
-  dockerfile = "backend/Dockerfile"
+  dockerfile = "services/backend/Dockerfile"
 
 [env]
   ENVIRONMENT = "demonstration"

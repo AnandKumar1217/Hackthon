@@ -3,7 +3,11 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 import { Ionicons } from '@expo/vector-icons';
 import { type FloodGuardStoreSnapshot, type LanguageCode } from '@floodguard/shared';
 import { useAndroidBackHandler } from '../utils/androidBack';
-import type { ActiveCitizenLocation } from '../utils/deviceLocation';
+import {
+  type ActiveCitizenLocation,
+  hasSilentLocationPermission,
+  requestRealDeviceLocation,
+} from '../utils/deviceLocation';
 import { getIncidentSymbolSpec } from '../utils/incidentSymbols';
 import {
   CITIZEN_PALETTE,
@@ -22,6 +26,7 @@ export function FloodMapScreen({
   store,
   language: _language = 'en',
   activeLocation,
+  onUpdateLocation,
   selectedIncidentId,
   onSelectIncident,
   onOpenAlternateRoute,
@@ -30,6 +35,7 @@ export function FloodMapScreen({
   store: FloodGuardStoreSnapshot;
   language?: LanguageCode;
   activeLocation?: ActiveCitizenLocation | null;
+  onUpdateLocation?: (loc: ActiveCitizenLocation) => void;
   selectedIncidentId?: string;
   onSelectIncident: (id: string) => void;
   onOpenAlternateRoute?: () => void;
@@ -53,6 +59,29 @@ export function FloodMapScreen({
   const [zoom, setZoom] = useState(1);
   const [, setMapInteracting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (activeLocation || !onUpdateLocation) return;
+    let active = true;
+    void (async () => {
+      const granted = await hasSilentLocationPermission();
+      if (!granted || !active) return;
+      const res = await requestRealDeviceLocation(store.wards);
+      if (!active || res.ok !== true) return;
+      onUpdateLocation({
+        label: res.areaLabel,
+        wardId: res.matchedWard?.id,
+        lat: res.lat,
+        lng: res.lng,
+        accuracyMeters: res.accuracyMeters,
+        source: 'gps',
+        updatedAt: new Date().toISOString(),
+      });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [activeLocation, onUpdateLocation, store.wards]);
 
   useEffect(() => {
     if (selectedIncidentId && store.incidents.some((i) => i.id === selectedIncidentId)) {

@@ -1,22 +1,22 @@
 @import '@floodguard/design-system/web.css';
 
-/* FLOODGUARD Pure Light Theme — Authority Operations Command Center */
+/* FLOODGUARD Official Light Theme — Synced with Citizen App Palette */
 :root {
-  --fg-primary: #2563EB;
-  --fg-primary-hover: #1D4ED8;
+  --fg-primary: #0066E8;
+  --fg-primary-hover: #0052C2;
   --fg-teal: #0D9488;
-  --fg-cyan: #2563EB;
-  --fg-cyan-bright: #1D4ED8;
-  --fg-blue: #2563EB;
-  --fg-blue-deep: #1D4ED8;
+  --fg-cyan: #0066E8;
+  --fg-cyan-bright: #0052C2;
+  --fg-blue: #0066E8;
+  --fg-blue-deep: #0052C2;
 
-  --fg-bg-primary: #F5F8FC;
+  --fg-bg-primary: #F4F8FD;
   --fg-bg-secondary: #FFFFFF;
   --fg-bg-elevated: #F8FAFC;
-  --fg-bg-hover: #F1F5F9;
+  --fg-bg-hover: #EFF6FF;
   --fg-border-subtle: #E2E8F0;
   --fg-border-strong: #CBD5E1;
-  --fg-text-primary: #172B4D;
+  --fg-text-primary: #0F172A;
   --fg-text-secondary: #64748B;
   --fg-text-muted: #64748B;
 
@@ -24,13 +24,13 @@
   --fg-sev-high: #EA580C;
   --fg-sev-medium: #D97706;
   --fg-sev-low: #0D9488;
-  --fg-resolved: #16A34A;
+  --fg-resolved: #059669;
 
   --fg-font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --fg-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  --fg-card-shadow: 0 1px 3px rgba(23, 43, 77, 0.05), 0 6px 18px -6px rgba(23, 43, 77, 0.06);
-  --fg-card-shadow-hover: 0 4px 10px -2px rgba(23, 43, 77, 0.08), 0 14px 28px -10px rgba(37, 99, 235, 0.1);
+  --fg-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 20px -8px rgba(0, 102, 232, 0.08);
+  --fg-card-shadow-hover: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 16px 30px -10px rgba(0, 102, 232, 0.14);
 }
 
 @keyframes fgCardEnter {

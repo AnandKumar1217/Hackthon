@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeIncidentsFocusTarget,
   distanceMeters,
-} from '../../citizen-app/src/utils/mapFocus';
+} from '../../../apps/citizen-app/src/utils/mapFocus';
 
 describe('mapFocus nearest & same-radius incident logic', () => {
   const user = { lat: 12.956, lng: 77.701 };

@@ -4,9 +4,8 @@
   "private": true,
   "description": "FLOODGUARD — Urban Flood Intelligence & Response Orchestration Platform (Bengaluru)",
   "workspaces": [
-    "frontend/authority-dashboard",
-    "frontend/citizen-app",
-    "frontend/packages/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev:authority": "npm --workspace=@floodguard/authority-dashboard run dev",
