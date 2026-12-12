@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import threading
 
 from alembic import command
 from alembic.config import Config
@@ -53,12 +54,17 @@ def main() -> None:
         with SessionFactory() as db:
             res = seed_bengaluru_demo_data(db)
             print(f"[FLOODGUARD] Demo seed status: {res}")
+
+        def _background_startup_sync() -> None:
             try:
-                sync_res = sync_all_permitted_sources(db, trigger_mode="startup")
-                connected = [r["source_code"] for r in sync_res if r.get("connection_state") == "CONNECTED"]
-                print(f"[FLOODGUARD] Startup integration sync complete. Connected: {connected}")
+                with SessionFactory() as bg_db:
+                    sync_res = sync_all_permitted_sources(bg_db, trigger_mode="startup")
+                    connected = [r["source_code"] for r in sync_res if r.get("connection_state") == "CONNECTED"]
+                    print(f"[FLOODGUARD] Startup integration sync complete. Connected: {connected}")
             except Exception as exc:
                 print(f"[FLOODGUARD] Startup integration sync partial warning: {exc}")
+
+        threading.Thread(target=_background_startup_sync, daemon=True).start()
 
         uvicorn.run("app.main:app", host="0.0.0.0", port=8000, log_level="info")
     finally:
